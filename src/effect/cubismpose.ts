@@ -107,6 +107,7 @@ export class CubismPose {
    */
   public static delete(pose: CubismPose): void {
     if (pose != null) {
+      // eslint-disable-next-line no-useless-assignment
       pose = null;
     }
   }

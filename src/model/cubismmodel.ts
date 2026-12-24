@@ -12,7 +12,7 @@ import {
   CubismBlendMode,
   CubismTextureColor
 } from '../rendering/cubismrenderer';
-import { CSM_ASSERT } from '../utils/cubismdebug';
+import { CSM_ASSERT, CubismDebug } from '../utils/cubismdebug';
 import { CubismModelMultiplyAndScreenColor } from './cubismmodelmultiplyandscreencolor';
 
 export const NoParentIndex = -1; // 親が取得できない場合の値を表す定数
@@ -245,11 +245,13 @@ export class CubismModel {
     const parameterCount: number = this._model.parameters.count;
     const savedParameterCount: number = this._savedParameters.length;
 
+    const parameterValues: Float32Array = this._model.parameters.values;
+
     for (let i = 0; i < parameterCount; ++i) {
       if (i < savedParameterCount) {
-        this._savedParameters[i] = this._parameterValues[i];
+        this._savedParameters[i] = parameterValues[i];
       } else {
-        this._savedParameters.push(this._parameterValues[i]);
+        this._savedParameters.push(parameterValues[i]);
       }
     }
   }
@@ -288,6 +290,16 @@ export class CubismModel {
    * @return true if the parameter repeat is overridden, false otherwise.
    */
   public getOverrideFlagForParameterRepeat(parameterIndex: number): boolean {
+    if (
+      !CubismDebug.isValidIndex(
+        parameterIndex,
+        this.getParameterCount(),
+        'getOverrideFlagForParameterRepeat'
+      )
+    ) {
+      return false;
+    }
+
     return this._userParameterRepeatDataList[parameterIndex].isOverridden;
   }
 
@@ -301,6 +313,16 @@ export class CubismModel {
     parameterIndex: number,
     value: boolean
   ): void {
+    if (
+      !CubismDebug.isValidIndex(
+        parameterIndex,
+        this.getParameterCount(),
+        'setOverrideFlagForParameterRepeat'
+      )
+    ) {
+      return;
+    }
+
     this._userParameterRepeatDataList[parameterIndex].isOverridden = value;
   }
 
@@ -312,6 +334,16 @@ export class CubismModel {
    * @return true if repeating, false otherwise.
    */
   public getRepeatFlagForParameterRepeat(parameterIndex: number): boolean {
+    if (
+      !CubismDebug.isValidIndex(
+        parameterIndex,
+        this.getParameterCount(),
+        'getRepeatFlagForParameterRepeat'
+      )
+    ) {
+      return false;
+    }
+
     return this._userParameterRepeatDataList[parameterIndex]
       .isParameterRepeated;
   }
@@ -326,6 +358,16 @@ export class CubismModel {
     parameterIndex: number,
     value: boolean
   ): void {
+    if (
+      !CubismDebug.isValidIndex(
+        parameterIndex,
+        this.getParameterCount(),
+        'setRepeatFlagForParameterRepeat'
+      )
+    ) {
+      return;
+    }
+
     this._userParameterRepeatDataList[parameterIndex].isParameterRepeated =
       value;
   }
@@ -338,6 +380,16 @@ export class CubismModel {
    * @return  Drawableのカリング情報
    */
   public getDrawableCulling(drawableIndex: number): boolean {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableCulling'
+      )
+    ) {
+      return false;
+    }
+
     if (
       this.getOverrideFlagForModelCullings() ||
       this.getOverrideFlagForDrawableCullings(drawableIndex)
@@ -358,6 +410,16 @@ export class CubismModel {
    * @param isCulling カリング情報
    */
   public setDrawableCulling(drawableIndex: number, isCulling: boolean): void {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'setDrawableCulling'
+      )
+    ) {
+      return;
+    }
+
     this._userDrawableCullings[drawableIndex].isCulling = isCulling;
   }
 
@@ -369,6 +431,16 @@ export class CubismModel {
    * @return  Offscreenのカリング情報
    */
   public getOffscreenCulling(offscreenIndex: number): boolean {
+    if (
+      !CubismDebug.isValidIndex(
+        offscreenIndex,
+        this.getOffscreenCount(),
+        'getOffscreenCulling'
+      )
+    ) {
+      return false;
+    }
+
     if (
       this.getOverrideFlagForModelCullings() ||
       this.getOverrideFlagForOffscreenCullings(offscreenIndex)
@@ -389,6 +461,16 @@ export class CubismModel {
    * @param isCulling カリング情報
    */
   public setOffscreenCulling(offscreenIndex: number, isCulling: boolean): void {
+    if (
+      !CubismDebug.isValidIndex(
+        offscreenIndex,
+        this.getOffscreenCount(),
+        'setOffscreenCulling'
+      )
+    ) {
+      return;
+    }
+
     this._userOffscreenCullings[offscreenIndex].isCulling = isCulling;
   }
 
@@ -418,6 +500,16 @@ export class CubismModel {
    *          false   ->  モデルのカリング設定を使用
    */
   public getOverrideFlagForDrawableCullings(drawableIndex: number): boolean {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getOverrideFlagForDrawableCullings'
+      )
+    ) {
+      return false;
+    }
+
     return this._userDrawableCullings[drawableIndex].isOverridden;
   }
 
@@ -427,6 +519,16 @@ export class CubismModel {
    *          false   ->  モデルのカリング設定を使用
    */
   public getOverrideFlagForOffscreenCullings(offscreenIndex: number): boolean {
+    if (
+      !CubismDebug.isValidIndex(
+        offscreenIndex,
+        this.getOffscreenCount(),
+        'getOverrideFlagForOffscreenCullings'
+      )
+    ) {
+      return false;
+    }
+
     return this._userOffscreenCullings[offscreenIndex].isOverridden;
   }
 
@@ -439,6 +541,16 @@ export class CubismModel {
     drawableIndex: number,
     isOverriddenCullings: boolean
   ): void {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'setOverrideFlagForDrawableCullings'
+      )
+    ) {
+      return;
+    }
+
     this._userDrawableCullings[drawableIndex].isOverridden =
       isOverriddenCullings;
   }
@@ -503,6 +615,12 @@ export class CubismModel {
    * @return パーツのID
    */
   public getPartId(partIndex: number): CubismIdHandle {
+    if (
+      !CubismDebug.isValidIndex(partIndex, this.getPartCount(), 'getPartId')
+    ) {
+      return null;
+    }
+
     const partId = this._model.parts.ids[partIndex];
     return CubismFramework.getIdManager().getId(partId);
   }
@@ -547,10 +665,17 @@ export class CubismModel {
       return;
     }
 
-    // インデックスの範囲内検知
-    CSM_ASSERT(0 <= partIndex && partIndex < this.getPartCount());
+    if (
+      !CubismDebug.isValidIndex(
+        partIndex,
+        this.getPartCount(),
+        'setPartOpacityByIndex'
+      )
+    ) {
+      return;
+    }
 
-    this._partOpacities[partIndex] = opacity;
+    this._model.parts.opacities[partIndex] = opacity;
   }
 
   /**
@@ -580,10 +705,17 @@ export class CubismModel {
       return this._notExistPartOpacities.get(partIndex);
     }
 
-    // インデックスの範囲内検知
-    CSM_ASSERT(0 <= partIndex && partIndex < this.getPartCount());
+    if (
+      !CubismDebug.isValidIndex(
+        partIndex,
+        this.getPartCount(),
+        'getPartOpacityByIndex'
+      )
+    ) {
+      return 0.0;
+    }
 
-    return this._partOpacities[partIndex];
+    return this._model.parts.opacities[partIndex];
   }
 
   /**
@@ -651,6 +783,16 @@ export class CubismModel {
   public getParameterType(
     parameterIndex: number
   ): Live2DCubismCore.csmParameterType {
+    if (
+      !CubismDebug.isValidIndex(
+        parameterIndex,
+        this.getParameterCount(),
+        'getParameterType'
+      )
+    ) {
+      return 0;
+    }
+
     return this._model.parameters.types[parameterIndex];
   }
 
@@ -660,6 +802,15 @@ export class CubismModel {
    * @return パラメータの最大値
    */
   public getParameterMaximumValue(parameterIndex: number): number {
+    if (
+      !CubismDebug.isValidIndex(
+        parameterIndex,
+        this.getParameterCount(),
+        'getParameterMaximumValue'
+      )
+    ) {
+      return 0.0;
+    }
     return this._model.parameters.maximumValues[parameterIndex];
   }
 
@@ -669,6 +820,15 @@ export class CubismModel {
    * @return パラメータの最小値
    */
   public getParameterMinimumValue(parameterIndex: number): number {
+    if (
+      !CubismDebug.isValidIndex(
+        parameterIndex,
+        this.getParameterCount(),
+        'getParameterMinimumValue'
+      )
+    ) {
+      return 0.0;
+    }
     return this._model.parameters.minimumValues[parameterIndex];
   }
 
@@ -678,6 +838,15 @@ export class CubismModel {
    * @return パラメータのデフォルト値
    */
   public getParameterDefaultValue(parameterIndex: number): number {
+    if (
+      !CubismDebug.isValidIndex(
+        parameterIndex,
+        this.getParameterCount(),
+        'getParameterDefaultValue'
+      )
+    ) {
+      return 0.0;
+    }
     return this._model.parameters.defaultValues[parameterIndex];
   }
 
@@ -688,6 +857,16 @@ export class CubismModel {
    * @return パラメータID
    */
   public getParameterId(parameterIndex: number): CubismIdHandle {
+    if (
+      !CubismDebug.isValidIndex(
+        parameterIndex,
+        this.getParameterCount(),
+        'getParameterId'
+      )
+    ) {
+      return null;
+    }
+
     return CubismFramework.getIdManager().getId(
       this._model.parameters.ids[parameterIndex]
     );
@@ -703,12 +882,17 @@ export class CubismModel {
       return this._notExistParameterValues.get(parameterIndex);
     }
 
-    // インデックスの範囲内検知
-    CSM_ASSERT(
-      0 <= parameterIndex && parameterIndex < this.getParameterCount()
-    );
+    if (
+      !CubismDebug.isValidIndex(
+        parameterIndex,
+        this.getParameterCount(),
+        'getParameterValueByIndex'
+      )
+    ) {
+      return 0.0;
+    }
 
-    return this._parameterValues[parameterIndex];
+    return this._model.parameters.values[parameterIndex];
   }
 
   /**
@@ -745,10 +929,15 @@ export class CubismModel {
       return;
     }
 
-    // インデックスの範囲内検知
-    CSM_ASSERT(
-      0 <= parameterIndex && parameterIndex < this.getParameterCount()
-    );
+    if (
+      !CubismDebug.isValidIndex(
+        parameterIndex,
+        this.getParameterCount(),
+        'setParameterValueByIndex'
+      )
+    ) {
+      return;
+    }
 
     if (this.isRepeat(parameterIndex)) {
       value = this.getParameterRepeatValue(parameterIndex, value);
@@ -756,12 +945,12 @@ export class CubismModel {
       value = this.getParameterClampValue(parameterIndex, value);
     }
 
-    this._parameterValues[parameterIndex] =
+    const parameterValues = this._model.parameters.values;
+
+    parameterValues[parameterIndex] =
       weight == 1
         ? value
-        : (this._parameterValues[parameterIndex] =
-            this._parameterValues[parameterIndex] * (1 - weight) +
-            value * weight);
+        : parameterValues[parameterIndex] * (1 - weight) + value * weight;
   }
 
   /**
@@ -790,6 +979,17 @@ export class CubismModel {
     value: number,
     weight = 1.0
   ): void {
+    if (
+      !this._notExistParameterValues.has(parameterIndex) &&
+      !CubismDebug.isValidIndex(
+        parameterIndex,
+        this.getParameterCount(),
+        'addParameterValueByIndex'
+      )
+    ) {
+      return;
+    }
+
     this.setParameterValueByIndex(
       parameterIndex,
       this.getParameterValueByIndex(parameterIndex) + value * weight
@@ -823,10 +1023,15 @@ export class CubismModel {
       return false;
     }
 
-    // In-index range detection
-    CSM_ASSERT(
-      0 <= parameterIndex && parameterIndex < this.getParameterCount()
-    );
+    if (
+      !CubismDebug.isValidIndex(
+        parameterIndex,
+        this.getParameterCount(),
+        'isRepeat'
+      )
+    ) {
+      return false;
+    }
 
     let isRepeat: boolean;
 
@@ -862,10 +1067,15 @@ export class CubismModel {
       return value;
     }
 
-    // In-index range detection
-    CSM_ASSERT(
-      0 <= parameterIndex && parameterIndex < this.getParameterCount()
-    );
+    if (
+      !CubismDebug.isValidIndex(
+        parameterIndex,
+        this.getParameterCount(),
+        'getParameterRepeatValue'
+      )
+    ) {
+      return value;
+    }
 
     const maxValue: number =
       this._model.parameters.maximumValues[parameterIndex];
@@ -906,10 +1116,15 @@ export class CubismModel {
       return value;
     }
 
-    // In-index range detection
-    CSM_ASSERT(
-      0 <= parameterIndex && parameterIndex < this.getParameterCount()
-    );
+    if (
+      !CubismDebug.isValidIndex(
+        parameterIndex,
+        this.getParameterCount(),
+        'getParameterClampValue'
+      )
+    ) {
+      return value;
+    }
 
     const maxValue: number =
       this._model.parameters.maximumValues[parameterIndex];
@@ -927,6 +1142,16 @@ export class CubismModel {
    * @return the raw data parameter repeat from the Cubism Core.
    */
   public getParameterRepeats(parameterIndex: number): boolean {
+    if (
+      !CubismDebug.isValidIndex(
+        parameterIndex,
+        this.getParameterCount(),
+        'getParameterRepeats'
+      )
+    ) {
+      return false;
+    }
+
     return this._model.parameters.repeats[parameterIndex] != 0;
   }
 
@@ -956,6 +1181,17 @@ export class CubismModel {
     value: number,
     weight = 1.0
   ): void {
+    if (
+      !this._notExistParameterValues.has(parameterIndex) &&
+      !CubismDebug.isValidIndex(
+        parameterIndex,
+        this.getParameterCount(),
+        'multiplyParameterValueByIndex'
+      )
+    ) {
+      return;
+    }
+
     this.setParameterValueByIndex(
       parameterIndex,
       this.getParameterValueByIndex(parameterIndex) *
@@ -999,6 +1235,16 @@ export class CubismModel {
    * @return drawableのID
    */
   public getDrawableId(drawableIndex: number): CubismIdHandle {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableId'
+      )
+    ) {
+      return null;
+    }
+
     const parameterIds: string[] = this._model.drawables.ids;
     return CubismFramework.getIdManager().getId(parameterIds[drawableIndex]);
   }
@@ -1018,6 +1264,16 @@ export class CubismModel {
    * @return drawableのテクスチャインデックス
    */
   public getDrawableTextureIndex(drawableIndex: number): number {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableTextureIndex'
+      )
+    ) {
+      return -1;
+    }
+
     const textureIndices: Int32Array = this._model.drawables.textureIndices;
     return textureIndices[drawableIndex];
   }
@@ -1034,6 +1290,16 @@ export class CubismModel {
   public getDrawableDynamicFlagVertexPositionsDidChange(
     drawableIndex: number
   ): boolean {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableDynamicFlagVertexPositionsDidChange'
+      )
+    ) {
+      return false;
+    }
+
     const dynamicFlags: Uint8Array = this._model.drawables.dynamicFlags;
     return Live2DCubismCore.Utils.hasVertexPositionsDidChangeBit(
       dynamicFlags[drawableIndex]
@@ -1046,6 +1312,16 @@ export class CubismModel {
    * @return drawableの頂点インデックスの個数
    */
   public getDrawableVertexIndexCount(drawableIndex: number): number {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableVertexIndexCount'
+      )
+    ) {
+      return 0;
+    }
+
     const indexCounts: Int32Array = this._model.drawables.indexCounts;
     return indexCounts[drawableIndex];
   }
@@ -1056,6 +1332,16 @@ export class CubismModel {
    * @return drawableの頂点の個数
    */
   public getDrawableVertexCount(drawableIndex: number): number {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableVertexCount'
+      )
+    ) {
+      return 0;
+    }
+
     const vertexCounts = this._model.drawables.vertexCounts;
     return vertexCounts[drawableIndex];
   }
@@ -1066,6 +1352,16 @@ export class CubismModel {
    * @return drawableの頂点リスト
    */
   public getDrawableVertices(drawableIndex: number): Float32Array {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableVertices'
+      )
+    ) {
+      return null;
+    }
+
     return this.getDrawableVertexPositions(drawableIndex);
   }
 
@@ -1075,6 +1371,16 @@ export class CubismModel {
    * @return drawableの頂点インデックスリスト
    */
   public getDrawableVertexIndices(drawableIndex: number): Uint16Array {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableVertexIndices'
+      )
+    ) {
+      return null;
+    }
+
     const indicesArray: Uint16Array[] = this._model.drawables.indices;
     return indicesArray[drawableIndex];
   }
@@ -1085,6 +1391,16 @@ export class CubismModel {
    * @return drawableの頂点リスト
    */
   public getDrawableVertexPositions(drawableIndex: number): Float32Array {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableVertexPositions'
+      )
+    ) {
+      return null;
+    }
+
     const verticesArray: Float32Array[] = this._model.drawables.vertexPositions;
     return verticesArray[drawableIndex];
   }
@@ -1095,6 +1411,16 @@ export class CubismModel {
    * @return drawableの頂点UVリスト
    */
   public getDrawableVertexUvs(drawableIndex: number): Float32Array {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableVertexUvs'
+      )
+    ) {
+      return null;
+    }
+
     const uvsArray: Float32Array[] = this._model.drawables.vertexUvs;
     return uvsArray[drawableIndex];
   }
@@ -1105,6 +1431,16 @@ export class CubismModel {
    * @return drawableの不透明度
    */
   public getDrawableOpacity(drawableIndex: number): number {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableOpacity'
+      )
+    ) {
+      return 0.0;
+    }
+
     const opacities: Float32Array = this._model.drawables.opacities;
     return opacities[drawableIndex];
   }
@@ -1116,6 +1452,16 @@ export class CubismModel {
    * スクリーン色はRGBAで取得されるが、Aは必ず0
    */
   public getDrawableMultiplyColor(drawableIndex: number): CubismTextureColor {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableMultiplyColor'
+      )
+    ) {
+      return new CubismTextureColor(1.0, 1.0, 1.0, 1.0);
+    }
+
     if (this._drawableMultiplyColors == null) {
       this._drawableMultiplyColors = new Array<CubismTextureColor>(
         this._model.drawables.count
@@ -1139,6 +1485,16 @@ export class CubismModel {
    * スクリーン色はRGBAで取得されるが、Aは必ず0
    */
   public getDrawableScreenColor(drawableIndex: number): CubismTextureColor {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableScreenColor'
+      )
+    ) {
+      return new CubismTextureColor(0.0, 0.0, 0.0, 1.0);
+    }
+
     if (this._drawableScreenColors == null) {
       this._drawableScreenColors = new Array<CubismTextureColor>(
         this._model.drawables.count
@@ -1162,6 +1518,16 @@ export class CubismModel {
    * スクリーン色はRGBAで取得されるが、Aは必ず0
    */
   public getOffscreenMultiplyColor(offscreenIndex: number): CubismTextureColor {
+    if (
+      !CubismDebug.isValidIndex(
+        offscreenIndex,
+        this.getOffscreenCount(),
+        'getOffscreenMultiplyColor'
+      )
+    ) {
+      return new CubismTextureColor(1.0, 1.0, 1.0, 1.0);
+    }
+
     if (this._offscreenMultiplyColors == null) {
       this._offscreenMultiplyColors = new Array<CubismTextureColor>(
         this._model.offscreens.count
@@ -1185,6 +1551,16 @@ export class CubismModel {
    * スクリーン色はRGBAで取得されるが、Aは必ず0
    */
   public getOffscreenScreenColor(offscreenIndex: number): CubismTextureColor {
+    if (
+      !CubismDebug.isValidIndex(
+        offscreenIndex,
+        this.getOffscreenCount(),
+        'getOffscreenScreenColor'
+      )
+    ) {
+      return new CubismTextureColor(0.0, 0.0, 0.0, 1.0);
+    }
+
     if (this._offscreenScreenColors == null) {
       this._offscreenScreenColors = new Array<CubismTextureColor>(
         this._model.offscreens.count
@@ -1207,6 +1583,16 @@ export class CubismModel {
    * @return drawableの親パーツのインデックス
    */
   public getDrawableParentPartIndex(drawableIndex: number): number {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableParentPartIndex'
+      )
+    ) {
+      return -1;
+    }
+
     return this._model.drawables.parentPartIndices[drawableIndex];
   }
 
@@ -1216,6 +1602,16 @@ export class CubismModel {
    * @return drawableのブレンドモード
    */
   public getDrawableBlendMode(drawableIndex: number): CubismBlendMode {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableBlendMode'
+      )
+    ) {
+      return CubismBlendMode.CubismBlendMode_Normal;
+    }
+
     const constantFlags = this._model.drawables.constantFlags;
 
     return Live2DCubismCore.Utils.hasBlendAdditiveBit(
@@ -1236,6 +1632,16 @@ export class CubismModel {
    * @return Drawableのカラーブレンド
    */
   public getDrawableColorBlend(drawableIndex: number): CubismColorBlend {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableColorBlend'
+      )
+    ) {
+      return CubismColorBlend.ColorBlend_None;
+    }
+
     // キャッシュ
     if (
       this._drawableColorBlends[drawableIndex] ==
@@ -1254,6 +1660,15 @@ export class CubismModel {
    * @return Drawableのアルファブレンド
    */
   public getDrawableAlphaBlend(drawableIndex: number): CubismAlphaBlend {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableAlphaBlend'
+      )
+    ) {
+      return CubismAlphaBlend.AlphaBlend_None;
+    }
     // キャッシュ
     if (
       this._drawableAlphaBlends[drawableIndex] ==
@@ -1275,6 +1690,16 @@ export class CubismModel {
    * @return Drawableの反転設定
    */
   public getDrawableInvertedMaskBit(drawableIndex: number): boolean {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableInvertedMaskBit'
+      )
+    ) {
+      return false;
+    }
+
     const constantFlags: Uint8Array = this._model.drawables.constantFlags;
 
     return Live2DCubismCore.Utils.hasIsInvertedMaskBit(
@@ -1339,6 +1764,16 @@ export class CubismModel {
    * @return false Drawableが非表示
    */
   public getDrawableDynamicFlagIsVisible(drawableIndex: number): boolean {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableDynamicFlagIsVisible'
+      )
+    ) {
+      return false;
+    }
+
     const dynamicFlags: Uint8Array = this._model.drawables.dynamicFlags;
     return Live2DCubismCore.Utils.hasIsVisibleBit(dynamicFlags[drawableIndex]);
   }
@@ -1355,6 +1790,16 @@ export class CubismModel {
   public getDrawableDynamicFlagVisibilityDidChange(
     drawableIndex: number
   ): boolean {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableDynamicFlagVisibilityDidChange'
+      )
+    ) {
+      return false;
+    }
+
     const dynamicFlags: Uint8Array = this._model.drawables.dynamicFlags;
     return Live2DCubismCore.Utils.hasVisibilityDidChangeBit(
       dynamicFlags[drawableIndex]
@@ -1373,6 +1818,16 @@ export class CubismModel {
   public getDrawableDynamicFlagOpacityDidChange(
     drawableIndex: number
   ): boolean {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableDynamicFlagOpacityDidChange'
+      )
+    ) {
+      return false;
+    }
+
     const dynamicFlags: Uint8Array = this._model.drawables.dynamicFlags;
     return Live2DCubismCore.Utils.hasOpacityDidChangeBit(
       dynamicFlags[drawableIndex]
@@ -1391,6 +1846,16 @@ export class CubismModel {
   public getDrawableDynamicFlagRenderOrderDidChange(
     drawableIndex: number
   ): boolean {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableDynamicFlagRenderOrderDidChange'
+      )
+    ) {
+      return false;
+    }
+
     const dynamicFlags: Uint8Array = this._model.drawables.dynamicFlags;
     return Live2DCubismCore.Utils.hasRenderOrderDidChangeBit(
       dynamicFlags[drawableIndex]
@@ -1409,6 +1874,16 @@ export class CubismModel {
   public getDrawableDynamicFlagBlendColorDidChange(
     drawableIndex: number
   ): boolean {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this.getDrawableCount(),
+        'getDrawableDynamicFlagBlendColorDidChange'
+      )
+    ) {
+      return false;
+    }
+
     const dynamicFlags: Uint8Array = this._model.drawables.dynamicFlags;
     return Live2DCubismCore.Utils.hasBlendColorDidChangeBit(
       dynamicFlags[drawableIndex]
@@ -1430,6 +1905,16 @@ export class CubismModel {
    * @return Offscreenのカラーブレンド
    */
   public getOffscreenColorBlend(offscreenIndex: number): CubismColorBlend {
+    if (
+      !CubismDebug.isValidIndex(
+        offscreenIndex,
+        this.getOffscreenCount(),
+        'getOffscreenColorBlend'
+      )
+    ) {
+      return CubismColorBlend.ColorBlend_None;
+    }
+
     // キャッシュ
     if (
       this._offscreenColorBlends[offscreenIndex] ==
@@ -1448,6 +1933,15 @@ export class CubismModel {
    * @return Offscreenのアルファブレンド
    */
   public getOffscreenAlphaBlend(offscreenIndex: number): CubismAlphaBlend {
+    if (
+      !CubismDebug.isValidIndex(
+        offscreenIndex,
+        this.getOffscreenCount(),
+        'getOffscreenAlphaBlend'
+      )
+    ) {
+      return CubismAlphaBlend.AlphaBlend_None;
+    }
     // キャッシュ
     if (
       this._offscreenAlphaBlends[offscreenIndex] ==
@@ -1473,8 +1967,14 @@ export class CubismModel {
    * @return 不透明度
    */
   public getOffscreenOpacity(offscreenIndex: number): number {
-    if (offscreenIndex < 0 || offscreenIndex >= this._model.offscreens.count) {
-      return 1.0; // オフスクリーンが無いのでスキップ
+    if (
+      !CubismDebug.isValidIndex(
+        offscreenIndex,
+        this.getOffscreenCount(),
+        'getOffscreenOpacity'
+      )
+    ) {
+      return 1.0;
     }
 
     return this._model.offscreens.opacities[offscreenIndex];
@@ -1502,6 +2002,16 @@ export class CubismModel {
    * @return オフスクリーンのマスク反転設定
    */
   public getOffscreenInvertedMask(offscreenIndex: number): boolean {
+    if (
+      !CubismDebug.isValidIndex(
+        offscreenIndex,
+        this.getOffscreenCount(),
+        'getOffscreenInvertedMask'
+      )
+    ) {
+      return false;
+    }
+
     const constantFlags: Uint8Array = this._model.offscreens.constantFlags;
     // Live2DCubismCore.Utils.hasIsInvertedMaskBit を利用
     return Live2DCubismCore.Utils.hasIsInvertedMaskBit(
@@ -1529,7 +2039,7 @@ export class CubismModel {
     }
 
     for (let i = 0; i < parameterCount; ++i) {
-      this._parameterValues[i] = this._savedParameters[i];
+      this._model.parameters.values[i] = this._savedParameters[i];
     }
   }
 
@@ -1538,13 +2048,6 @@ export class CubismModel {
    */
   public initialize(): void {
     CSM_ASSERT(this._model);
-
-    this._parameterValues = this._model.parameters.values;
-    this._partOpacities = this._model.parts.opacities;
-    this._offscreenOpacities = this._model.offscreens.opacities;
-
-    this._parameterMaximumValues = this._model.parameters.maximumValues;
-    this._parameterMinimumValues = this._model.parameters.minimumValues;
 
     {
       const parameterIds: string[] = this._model.parameters.ids;
@@ -1724,6 +2227,16 @@ export class CubismModel {
    * @return PartChildDrawObjects
    */
   public getPartChildDrawObjects(partInfoIndex: number): PartChildDrawObjects {
+    if (
+      !CubismDebug.isValidIndex(
+        partInfoIndex,
+        this._partsHierarchy.length,
+        'getPartChildDrawObjects'
+      )
+    ) {
+      return null;
+    }
+
     if (this._partsHierarchy[partInfoIndex].getChildObjectCount() < 1) {
       // 子オブジェクトがない場合
       return this._partsHierarchy[partInfoIndex].childDrawObjects;
@@ -1796,11 +2309,6 @@ export class CubismModel {
    */
   public constructor(model: Live2DCubismCore.Model) {
     this._model = model;
-    this._parameterValues = null;
-    this._parameterMaximumValues = null;
-    this._parameterMinimumValues = null;
-    this._partOpacities = null;
-    this._offscreenOpacities = null;
     this._savedParameters = new Array<number>();
     this._parameterIds = new Array<CubismIdHandle>();
     this._drawableIds = new Array<CubismIdHandle>();
@@ -1890,13 +2398,6 @@ export class CubismModel {
   private _partsHierarchy: Array<CubismModelPartInfo>; // Partの親子構造
 
   private _model: Live2DCubismCore.Model; // モデル
-
-  private _parameterValues: Float32Array; // パラメータの値のリスト
-  private _parameterMaximumValues: Float32Array; // パラメータの最大値のリスト
-  private _parameterMinimumValues: Float32Array; // パラメータの最小値のリスト
-
-  private _partOpacities: Float32Array; // パーツの不透明度のリスト
-  private _offscreenOpacities: Float32Array; // オフスクリーンの不透明度のリスト
 
   private _modelOpacity: number; // モデルの不透明度
 

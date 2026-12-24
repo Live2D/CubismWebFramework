@@ -850,11 +850,10 @@ export class CubismMotion extends ACubismMotion {
     size: number,
     shouldCheckMotionConsistency: boolean = false
   ): void {
-    let json: CubismMotionJson = new CubismMotionJson(motionJson, size);
+    const json: CubismMotionJson = new CubismMotionJson(motionJson, size);
 
     if (!json) {
       json.release();
-      json = void 0;
       return;
     }
 
@@ -1091,8 +1090,6 @@ export class CubismMotion extends ACubismMotion {
     }
 
     json.release();
-    json = void 0;
-    json = null;
   }
 
   /**

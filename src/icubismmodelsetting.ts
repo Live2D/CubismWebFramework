@@ -72,6 +72,12 @@ export abstract class ICubismModelSetting {
   public abstract getPoseFileName(): string;
 
   /**
+   * 表示設定ファイルの名前を取得する
+   * @return 表示設定ファイルの名前
+   */
+  public abstract getDisplayInfoFileName(): string;
+
+  /**
    * 表情設定ファイルの数を取得する
    * @return 表情設定ファイルの数
    */

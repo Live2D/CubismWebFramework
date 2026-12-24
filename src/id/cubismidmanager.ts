@@ -48,7 +48,7 @@ export class CubismIdManager {
    * @param id ID名
    */
   public registerId(id: string): CubismId {
-    let result: CubismId = null;
+    let result: CubismId;
 
     if ('string' == typeof id) {
       if ((result = this.findId(id)) != null) {

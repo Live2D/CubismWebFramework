@@ -18,7 +18,8 @@ export enum FrequestNode {
   FrequestNode_Textures, // getRoot().getValueByString(FileReferences).getValueByString(Textures)
   FrequestNode_Physics, // getRoot().getValueByString(FileReferences).getValueByString(Physics)
   FrequestNode_Pose, // getRoot().getValueByString(FileReferences).getValueByString(Pose)
-  FrequestNode_HitAreas // getRoot().getValueByString(HitAreas)
+  FrequestNode_HitAreas, // getRoot().getValueByString(HitAreas)
+  FrequestNode_DisplayInfo // getRoot().getValueByString(FileReferences).getValueByString(DisplayInfo)
 }
 
 /**
@@ -65,7 +66,11 @@ export class CubismModelSettingJson extends ICubismModelSetting {
           .getRoot()
           .getValueByString(this.fileReferences)
           .getValueByString(this.pose),
-        this.getJson().getRoot().getValueByString(this.hitAreas)
+        this.getJson().getRoot().getValueByString(this.hitAreas),
+        this.getJson()
+          .getRoot()
+          .getValueByString(this.fileReferences)
+          .getValueByString(this.displayInfo)
       ];
     }
   }
@@ -208,6 +213,20 @@ export class CubismModelSettingJson extends ICubismModelSetting {
     }
 
     return this._jsonValue[FrequestNode.FrequestNode_Pose].getRawString();
+  }
+
+  /**
+   * 表示設定ファイルの名前を取得する
+   * @return 表示設定ファイルの名前
+   */
+  public getDisplayInfoFileName(): string {
+    if (!this.isExistDisplayInfoFile()) {
+      return '';
+    }
+
+    return this._jsonValue[
+      FrequestNode.FrequestNode_DisplayInfo
+    ].getRawString();
   }
 
   /**
@@ -572,6 +591,16 @@ export class CubismModelSettingJson extends ICubismModelSetting {
   }
 
   /**
+   * 表示設定ファイルのキーが存在するかどうかを確認する
+   * @return true キーが存在する
+   * @return false キーが存在しない
+   */
+  protected isExistDisplayInfoFile(): boolean {
+    const node: Value = this._jsonValue[FrequestNode.FrequestNode_DisplayInfo];
+    return !node.isNull() && !node.isError();
+  }
+
+  /**
    * 表情設定ファイルのキーが存在するかどうかを確認する
    * @return true キーが存在する
    * @return false キーが存在しない
@@ -739,6 +768,7 @@ export class CubismModelSettingJson extends ICubismModelSetting {
   protected readonly moc = 'Moc';
   protected readonly textures = 'Textures';
   protected readonly physics = 'Physics';
+  protected readonly displayInfo = 'DisplayInfo';
   protected readonly pose = 'Pose';
   protected readonly expressions = 'Expressions';
   protected readonly motions = 'Motions';

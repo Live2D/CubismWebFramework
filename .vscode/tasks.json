@@ -32,7 +32,7 @@
     },
     {
       "type": "npm",
-      "script": "clear",
+      "script": "clean",
       "problemMatcher": []
     }
   ]

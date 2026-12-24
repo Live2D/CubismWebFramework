@@ -27,6 +27,7 @@ export class CubismLook {
    */
   public static delete(instance: CubismLook): void {
     if (instance != null) {
+      // eslint-disable-next-line no-useless-assignment
       instance = null;
     }
   }

@@ -29,6 +29,11 @@ const FragShaderSrcMaskPremultipliedAlphaPath =
   'fragshadersrcmaskpremultipliedalpha.frag';
 const FragShaderSrcMaskInvertedPremultipliedAlphaPath =
   'fragshadersrcmaskinvertedpremultipliedalpha.frag';
+const FragShaderSrcStraightAlphaPath = 'fragshadersrcstraightalpha.frag';
+const FragShaderSrcMaskStraightAlphaPath =
+  'fragshadersrcmaskstraightalpha.frag';
+const FragShaderSrcMaskInvertedStraightAlphaPath =
+  'fragshadersrcmaskinvertedstraightalpha.frag';
 
 // Copy & Blend Shader
 const VertShaderSrcCopyPath = 'vertshadersrccopy.vert';
@@ -105,7 +110,18 @@ export class CubismShader_WebGL {
         path: shaderDir + FragShaderSrcMaskInvertedPremultipliedAlphaPath,
         prop: '_fragShaderSrcMaskInvertedPremultipliedAlpha'
       },
-
+      {
+        path: shaderDir + FragShaderSrcStraightAlphaPath,
+        prop: '_fragShaderSrcStraightAlpha'
+      },
+      {
+        path: shaderDir + FragShaderSrcMaskStraightAlphaPath,
+        prop: '_fragShaderSrcMaskStraightAlpha'
+      },
+      {
+        path: shaderDir + FragShaderSrcMaskInvertedStraightAlphaPath,
+        prop: '_fragShaderSrcMaskInvertedStraightAlpha'
+      },
       { path: shaderDir + VertShaderSrcCopyPath, prop: '_vertShaderSrcCopy' },
       { path: shaderDir + FragShaderSrcCopyPath, prop: '_fragShaderSrcCopy' },
       {
@@ -232,10 +248,6 @@ export class CubismShader_WebGL {
     model: Readonly<CubismModel>,
     index: number
   ): void {
-    if (!renderer.isPremultipliedAlpha()) {
-      CubismLogError('NoPremultipliedAlpha is not allowed');
-    }
-
     if (this._shaderSets.length == 0) {
       this.generateShaders();
     }
@@ -261,6 +273,9 @@ export class CubismShader_WebGL {
     // Cubism 5.2以前のシェーダを使用する場合はtrue
     let isUsingCompatible: boolean = true;
 
+    // Straight Alphaかつ乗算ブレンドの場合は1
+    let isMultiplicative: number;
+
     if (model.isBlendModeEnabled()) {
       const colorBlendMode: CubismColorBlend =
         model.getDrawableColorBlend(index);
@@ -273,35 +288,62 @@ export class CubismShader_WebGL {
         (colorBlendMode == CubismColorBlend.ColorBlend_Normal &&
           alphaBlendMode == CubismAlphaBlend.AlphaBlend_Over)
       ) {
-        // Cubism 5.2以前のシェーダを使用する。
-        shaderSet =
-          this._shaderSets[
-            ShaderNames.ShaderNames_NormalPremultipliedAlpha + offset
-          ];
-
-        srcColor = this.gl.ONE;
+        if (renderer.isPremultipliedAlpha()) {
+          // Cubism 5.2以前のシェーダを使用する。
+          shaderSet =
+            this._shaderSets[
+              ShaderNames.ShaderNames_NormalPremultipliedAlpha + offset
+            ];
+          srcColor = this.gl.ONE;
+        } else {
+          // Straight Alpha
+          shaderSet =
+            this._shaderSets[
+              ShaderNames.ShaderNames_NormalStraightAlpha + offset
+            ];
+          srcColor = this.gl.SRC_ALPHA;
+        }
         dstColor = this.gl.ONE_MINUS_SRC_ALPHA;
         srcAlpha = this.gl.ONE;
         dstAlpha = this.gl.ONE_MINUS_SRC_ALPHA;
+        isMultiplicative = 0;
       } else {
         switch (colorBlendMode) {
           // Cubism 5.2以前のシェーダを使用する。
           case CubismColorBlend.ColorBlend_AddCompatible:
-            shaderSet =
-              this._shaderSets[
-                ShaderNames.ShaderNames_AddPremultipliedAlpha + offset
-              ];
-            srcColor = this.gl.ONE;
+            if (renderer.isPremultipliedAlpha()) {
+              shaderSet =
+                this._shaderSets[
+                  ShaderNames.ShaderNames_AddPremultipliedAlpha + offset
+                ];
+              srcColor = this.gl.ONE;
+            } else {
+              shaderSet =
+                this._shaderSets[
+                  ShaderNames.ShaderNames_AddStraightAlpha + offset
+                ];
+              srcColor = this.gl.SRC_ALPHA;
+            }
             dstColor = this.gl.ONE;
             srcAlpha = this.gl.ZERO;
             dstAlpha = this.gl.ONE;
+            isMultiplicative = 0;
             break;
           // Cubism 5.2以前のシェーダを使用する。
           case CubismColorBlend.ColorBlend_MultiplyCompatible:
-            shaderSet =
-              this._shaderSets[
-                ShaderNames.ShaderNames_MultPremultipliedAlpha + offset
-              ];
+            if (renderer.isPremultipliedAlpha()) {
+              shaderSet =
+                this._shaderSets[
+                  ShaderNames.ShaderNames_MultPremultipliedAlpha + offset
+                ];
+              isMultiplicative = 0;
+            } else {
+              shaderSet =
+                this._shaderSets[
+                  ShaderNames.ShaderNames_MultStraightAlpha + offset
+                ];
+              isMultiplicative = 1;
+            }
             srcColor = this.gl.DST_COLOR;
             dstColor = this.gl.ONE_MINUS_SRC_ALPHA;
             srcAlpha = this.gl.ZERO;
@@ -331,6 +373,7 @@ export class CubismShader_WebGL {
               srcAlpha = this.gl.ONE;
               dstAlpha = this.gl.ZERO;
               isUsingCompatible = false;
+              isMultiplicative = 0;
             }
             break;
         }
@@ -340,32 +383,59 @@ export class CubismShader_WebGL {
       switch (model.getDrawableBlendMode(index)) {
         case CubismBlendMode.CubismBlendMode_Normal:
         default:
-          shaderSet =
-            this._shaderSets[
-              ShaderNames.ShaderNames_NormalPremultipliedAlpha + offset
-            ];
-          srcColor = this.gl.ONE;
+          if (renderer.isPremultipliedAlpha()) {
+            shaderSet =
+              this._shaderSets[
+                ShaderNames.ShaderNames_NormalPremultipliedAlpha + offset
+              ];
+            srcColor = this.gl.ONE;
+          } else {
+            shaderSet =
+              this._shaderSets[
+                ShaderNames.ShaderNames_NormalStraightAlpha + offset
+              ];
+            srcColor = this.gl.SRC_ALPHA;
+          }
           dstColor = this.gl.ONE_MINUS_SRC_ALPHA;
           srcAlpha = this.gl.ONE;
           dstAlpha = this.gl.ONE_MINUS_SRC_ALPHA;
+          isMultiplicative = 0;
           break;
 
         case CubismBlendMode.CubismBlendMode_Additive:
-          shaderSet =
-            this._shaderSets[
-              ShaderNames.ShaderNames_AddPremultipliedAlpha + offset
-            ];
-          srcColor = this.gl.ONE;
+          if (renderer.isPremultipliedAlpha()) {
+            shaderSet =
+              this._shaderSets[
+                ShaderNames.ShaderNames_AddPremultipliedAlpha + offset
+              ];
+            srcColor = this.gl.ONE;
+          } else {
+            shaderSet =
+              this._shaderSets[
+                ShaderNames.ShaderNames_AddStraightAlpha + offset
+              ];
+            srcColor = this.gl.SRC_ALPHA;
+          }
           dstColor = this.gl.ONE;
           srcAlpha = this.gl.ZERO;
           dstAlpha = this.gl.ONE;
+          isMultiplicative = 0;
           break;
 
         case CubismBlendMode.CubismBlendMode_Multiplicative:
-          shaderSet =
-            this._shaderSets[
-              ShaderNames.ShaderNames_MultPremultipliedAlpha + offset
-            ];
+          if (renderer.isPremultipliedAlpha()) {
+            shaderSet =
+              this._shaderSets[
+                ShaderNames.ShaderNames_MultPremultipliedAlpha + offset
+              ];
+            isMultiplicative = 0;
+          } else {
+            shaderSet =
+              this._shaderSets[
+                ShaderNames.ShaderNames_MultStraightAlpha + offset
+              ];
+            isMultiplicative = 1;
+          }
           srcColor = this.gl.DST_COLOR;
           dstColor = this.gl.ONE_MINUS_SRC_ALPHA;
           srcAlpha = this.gl.ZERO;
@@ -470,7 +540,7 @@ export class CubismShader_WebGL {
     );
 
     //ベース色の取得
-    let baseColor: CubismTextureColor = null;
+    let baseColor: CubismTextureColor;
 
     if (model.isBlendModeEnabled()) {
       // ブレンドモードではモデルカラーは最後に処理するため不透明度のみ対応させる
@@ -517,6 +587,16 @@ export class CubismShader_WebGL {
       screenColor.a
     );
 
+    // PreMultipliedAlphaの場合
+    if (renderer.isPremultipliedAlpha()) {
+      this.gl.uniform1i(shaderSet.uniformIsPreMultipliedAlpha, 1);
+      this.gl.uniform1i(shaderSet.uniformIsMultiplicative, 0);
+    } else {
+      // Straight Alphaの場合
+      this.gl.uniform1i(shaderSet.uniformIsPreMultipliedAlpha, 0);
+      this.gl.uniform1i(shaderSet.uniformIsMultiplicative, isMultiplicative);
+    }
+
     // Cubism 5.3以降のシェーダを使用する場合
     if (model.isBlendModeEnabled()) {
       this.gl.activeTexture(this.gl.TEXTURE2);
@@ -562,10 +642,6 @@ export class CubismShader_WebGL {
     model: Readonly<CubismModel>,
     offscreen: CubismOffscreenRenderTarget_WebGL
   ): void {
-    if (!renderer.isPremultipliedAlpha()) {
-      CubismLogError('NoPremultipliedAlpha is not allowed');
-    }
-
     if (this._shaderSets.length == 0) {
       this.generateShaders();
     }
@@ -727,6 +803,8 @@ export class CubismShader_WebGL {
       screenColor.a
     );
 
+    this.gl.uniform1i(shaderSet.uniformIsMultiplicative, 0);
+
     this.gl.activeTexture(this.gl.TEXTURE2);
 
     // Cubism 5.2以前のシェーダを使用する場合は不要なのでこの処理をスキップ
@@ -837,10 +915,6 @@ export class CubismShader_WebGL {
     model: Readonly<CubismModel>,
     index: number
   ): void {
-    if (!renderer.isPremultipliedAlpha()) {
-      CubismLogError('NoPremultipliedAlpha is not allowed');
-    }
-
     if (this._shaderSets.length == 0) {
       this.generateShaders();
     }
@@ -975,9 +1049,11 @@ export class CubismShader_WebGL {
 
     // この時点のテクスチャはPMAになっているはずなので計算を行う
     const baseColor = renderer.getModelColor();
-    baseColor.r *= baseColor.a;
-    baseColor.g *= baseColor.a;
-    baseColor.b *= baseColor.a;
+    if (renderer.isPremultipliedAlpha()) {
+      baseColor.r *= baseColor.a;
+      baseColor.g *= baseColor.a;
+      baseColor.b *= baseColor.a;
+    }
     this.copyTexture(renderer, baseColor);
   }
 
@@ -997,7 +1073,7 @@ export class CubismShader_WebGL {
     const srcAlpha = this.gl.ONE;
     const dstAlpha = this.gl.ONE_MINUS_SRC_ALPHA;
 
-    const shaderSet = this._shaderSets[10]; // ShaderNames_Copy = 10
+    const shaderSet = this._shaderSets[ShaderNames.ShaderNames_ShaderCount]; // ShaderNames_Copy = 19
 
     this.gl.useProgram(shaderSet.shaderProgram);
 
@@ -1116,6 +1192,11 @@ export class CubismShader_WebGL {
       this._fragShaderSrcMaskPremultipliedAlpha;
     const fragmentShaderSrcMaskInvertedPremultipliedAlpha =
       this._fragShaderSrcMaskInvertedPremultipliedAlpha;
+    const fragmentShaderSrcStraightAlpha = this._fragShaderSrcStraightAlpha;
+    const fragmentShaderSrcMaskStraightAlpha =
+      this._fragShaderSrcMaskStraightAlpha;
+    const fragmentShaderSrcMaskInvertedStraightAlpha =
+      this._fragShaderSrcMaskInvertedStraightAlpha;
 
     this._shaderSets[0].shaderProgram = this.loadShaderProgram(
       vertexShaderSrcSetupMask,
@@ -1143,6 +1224,30 @@ export class CubismShader_WebGL {
     this._shaderSets[7].shaderProgram = this._shaderSets[1].shaderProgram;
     this._shaderSets[8].shaderProgram = this._shaderSets[2].shaderProgram;
     this._shaderSets[9].shaderProgram = this._shaderSets[3].shaderProgram;
+
+    // Straight Alpha
+    this._shaderSets[10].shaderProgram = this.loadShaderProgram(
+      vertexShaderSrc,
+      fragmentShaderSrcStraightAlpha
+    );
+    this._shaderSets[11].shaderProgram = this.loadShaderProgram(
+      vertexShaderSrcMasked,
+      fragmentShaderSrcMaskStraightAlpha
+    );
+    this._shaderSets[12].shaderProgram = this.loadShaderProgram(
+      vertexShaderSrcMasked,
+      fragmentShaderSrcMaskInvertedStraightAlpha
+    );
+
+    // 加算も通常と同じシェーダーを利用する
+    this._shaderSets[13].shaderProgram = this._shaderSets[10].shaderProgram;
+    this._shaderSets[14].shaderProgram = this._shaderSets[11].shaderProgram;
+    this._shaderSets[15].shaderProgram = this._shaderSets[12].shaderProgram;
+
+    // 乗算も通常と同じシェーダーを利用する
+    this._shaderSets[16].shaderProgram = this._shaderSets[10].shaderProgram;
+    this._shaderSets[17].shaderProgram = this._shaderSets[11].shaderProgram;
+    this._shaderSets[18].shaderProgram = this._shaderSets[12].shaderProgram;
 
     // SetupMask
     this._shaderSets[0].attributePositionLocation = this.gl.getAttribLocation(
@@ -1520,6 +1625,408 @@ export class CubismShader_WebGL {
       this._shaderSets[9].shaderProgram,
       'u_screenColor'
     );
+
+    // Stratight Alpha
+    this._shaderSets[10].attributePositionLocation = this.gl.getAttribLocation(
+      this._shaderSets[10].shaderProgram,
+      'a_position'
+    );
+    this._shaderSets[10].attributeTexCoordLocation = this.gl.getAttribLocation(
+      this._shaderSets[10].shaderProgram,
+      'a_texCoord'
+    );
+    this._shaderSets[10].samplerTexture0Location = this.gl.getUniformLocation(
+      this._shaderSets[10].shaderProgram,
+      's_texture0'
+    );
+    this._shaderSets[10].uniformMatrixLocation = this.gl.getUniformLocation(
+      this._shaderSets[10].shaderProgram,
+      'u_matrix'
+    );
+    this._shaderSets[10].uniformBaseColorLocation = this.gl.getUniformLocation(
+      this._shaderSets[10].shaderProgram,
+      'u_baseColor'
+    );
+    this._shaderSets[10].uniformMultiplyColorLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[10].shaderProgram,
+        'u_multiplyColor'
+      );
+    this._shaderSets[10].uniformScreenColorLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[10].shaderProgram,
+        'u_screenColor'
+      );
+    this._shaderSets[10].uniformIsMultiplicative = this.gl.getUniformLocation(
+      this._shaderSets[10].shaderProgram,
+      'u_isMultiplicative'
+    );
+
+    // Stratight Alpha（クリッピング）
+    this._shaderSets[11].attributePositionLocation = this.gl.getAttribLocation(
+      this._shaderSets[11].shaderProgram,
+      'a_position'
+    );
+    this._shaderSets[11].attributeTexCoordLocation = this.gl.getAttribLocation(
+      this._shaderSets[11].shaderProgram,
+      'a_texCoord'
+    );
+    this._shaderSets[11].samplerTexture0Location = this.gl.getUniformLocation(
+      this._shaderSets[11].shaderProgram,
+      's_texture0'
+    );
+    this._shaderSets[11].samplerTexture1Location = this.gl.getUniformLocation(
+      this._shaderSets[11].shaderProgram,
+      's_texture1'
+    );
+    this._shaderSets[11].uniformMatrixLocation = this.gl.getUniformLocation(
+      this._shaderSets[11].shaderProgram,
+      'u_matrix'
+    );
+    this._shaderSets[11].uniformClipMatrixLocation = this.gl.getUniformLocation(
+      this._shaderSets[11].shaderProgram,
+      'u_clipMatrix'
+    );
+    this._shaderSets[11].uniformChannelFlagLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[11].shaderProgram,
+        'u_channelFlag'
+      );
+    this._shaderSets[11].uniformBaseColorLocation = this.gl.getUniformLocation(
+      this._shaderSets[11].shaderProgram,
+      'u_baseColor'
+    );
+    this._shaderSets[11].uniformMultiplyColorLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[11].shaderProgram,
+        'u_multiplyColor'
+      );
+    this._shaderSets[11].uniformScreenColorLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[11].shaderProgram,
+        'u_screenColor'
+      );
+    this._shaderSets[11].uniformIsMultiplicative = this.gl.getUniformLocation(
+      this._shaderSets[11].shaderProgram,
+      'u_isMultiplicative'
+    );
+
+    // Stratight Alpha（クリッピング・反転）
+    this._shaderSets[12].attributePositionLocation = this.gl.getAttribLocation(
+      this._shaderSets[12].shaderProgram,
+      'a_position'
+    );
+    this._shaderSets[12].attributeTexCoordLocation = this.gl.getAttribLocation(
+      this._shaderSets[12].shaderProgram,
+      'a_texCoord'
+    );
+    this._shaderSets[12].samplerTexture0Location = this.gl.getUniformLocation(
+      this._shaderSets[12].shaderProgram,
+      's_texture0'
+    );
+    this._shaderSets[12].samplerTexture1Location = this.gl.getUniformLocation(
+      this._shaderSets[12].shaderProgram,
+      's_texture1'
+    );
+    this._shaderSets[12].uniformMatrixLocation = this.gl.getUniformLocation(
+      this._shaderSets[12].shaderProgram,
+      'u_matrix'
+    );
+    this._shaderSets[12].uniformClipMatrixLocation = this.gl.getUniformLocation(
+      this._shaderSets[12].shaderProgram,
+      'u_clipMatrix'
+    );
+    this._shaderSets[12].uniformChannelFlagLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[12].shaderProgram,
+        'u_channelFlag'
+      );
+    this._shaderSets[12].uniformBaseColorLocation = this.gl.getUniformLocation(
+      this._shaderSets[12].shaderProgram,
+      'u_baseColor'
+    );
+    this._shaderSets[12].uniformMultiplyColorLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[12].shaderProgram,
+        'u_multiplyColor'
+      );
+    this._shaderSets[12].uniformScreenColorLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[12].shaderProgram,
+        'u_screenColor'
+      );
+    this._shaderSets[12].uniformIsMultiplicative = this.gl.getUniformLocation(
+      this._shaderSets[12].shaderProgram,
+      'u_isMultiplicative'
+    );
+
+    // 加算（Stratight Alpha）
+    this._shaderSets[13].attributePositionLocation = this.gl.getAttribLocation(
+      this._shaderSets[13].shaderProgram,
+      'a_position'
+    );
+    this._shaderSets[13].attributeTexCoordLocation = this.gl.getAttribLocation(
+      this._shaderSets[13].shaderProgram,
+      'a_texCoord'
+    );
+    this._shaderSets[13].samplerTexture0Location = this.gl.getUniformLocation(
+      this._shaderSets[13].shaderProgram,
+      's_texture0'
+    );
+    this._shaderSets[13].uniformMatrixLocation = this.gl.getUniformLocation(
+      this._shaderSets[13].shaderProgram,
+      'u_matrix'
+    );
+    this._shaderSets[13].uniformBaseColorLocation = this.gl.getUniformLocation(
+      this._shaderSets[13].shaderProgram,
+      'u_baseColor'
+    );
+    this._shaderSets[13].uniformMultiplyColorLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[13].shaderProgram,
+        'u_multiplyColor'
+      );
+    this._shaderSets[13].uniformScreenColorLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[13].shaderProgram,
+        'u_screenColor'
+      );
+    this._shaderSets[13].uniformIsMultiplicative = this.gl.getUniformLocation(
+      this._shaderSets[13].shaderProgram,
+      'u_isMultiplicative'
+    );
+
+    // 加算（クリッピング、Stratight Alpha）
+    this._shaderSets[14].attributePositionLocation = this.gl.getAttribLocation(
+      this._shaderSets[14].shaderProgram,
+      'a_position'
+    );
+    this._shaderSets[14].attributeTexCoordLocation = this.gl.getAttribLocation(
+      this._shaderSets[14].shaderProgram,
+      'a_texCoord'
+    );
+    this._shaderSets[14].samplerTexture0Location = this.gl.getUniformLocation(
+      this._shaderSets[14].shaderProgram,
+      's_texture0'
+    );
+    this._shaderSets[14].samplerTexture1Location = this.gl.getUniformLocation(
+      this._shaderSets[14].shaderProgram,
+      's_texture1'
+    );
+    this._shaderSets[14].uniformMatrixLocation = this.gl.getUniformLocation(
+      this._shaderSets[14].shaderProgram,
+      'u_matrix'
+    );
+    this._shaderSets[14].uniformClipMatrixLocation = this.gl.getUniformLocation(
+      this._shaderSets[14].shaderProgram,
+      'u_clipMatrix'
+    );
+    this._shaderSets[14].uniformChannelFlagLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[14].shaderProgram,
+        'u_channelFlag'
+      );
+    this._shaderSets[14].uniformBaseColorLocation = this.gl.getUniformLocation(
+      this._shaderSets[14].shaderProgram,
+      'u_baseColor'
+    );
+    this._shaderSets[14].uniformMultiplyColorLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[14].shaderProgram,
+        'u_multiplyColor'
+      );
+    this._shaderSets[14].uniformScreenColorLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[14].shaderProgram,
+        'u_screenColor'
+      );
+    this._shaderSets[14].uniformIsMultiplicative = this.gl.getUniformLocation(
+      this._shaderSets[14].shaderProgram,
+      'u_isMultiplicative'
+    );
+
+    // 加算（クリッピング・反転、Stratight Alpha）
+    this._shaderSets[15].attributePositionLocation = this.gl.getAttribLocation(
+      this._shaderSets[15].shaderProgram,
+      'a_position'
+    );
+    this._shaderSets[15].attributeTexCoordLocation = this.gl.getAttribLocation(
+      this._shaderSets[15].shaderProgram,
+      'a_texCoord'
+    );
+    this._shaderSets[15].samplerTexture0Location = this.gl.getUniformLocation(
+      this._shaderSets[15].shaderProgram,
+      's_texture0'
+    );
+    this._shaderSets[15].samplerTexture1Location = this.gl.getUniformLocation(
+      this._shaderSets[15].shaderProgram,
+      's_texture1'
+    );
+    this._shaderSets[15].uniformMatrixLocation = this.gl.getUniformLocation(
+      this._shaderSets[15].shaderProgram,
+      'u_matrix'
+    );
+    this._shaderSets[15].uniformClipMatrixLocation = this.gl.getUniformLocation(
+      this._shaderSets[15].shaderProgram,
+      'u_clipMatrix'
+    );
+    this._shaderSets[15].uniformChannelFlagLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[15].shaderProgram,
+        'u_channelFlag'
+      );
+    this._shaderSets[15].uniformBaseColorLocation = this.gl.getUniformLocation(
+      this._shaderSets[15].shaderProgram,
+      'u_baseColor'
+    );
+    this._shaderSets[15].uniformMultiplyColorLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[15].shaderProgram,
+        'u_multiplyColor'
+      );
+    this._shaderSets[15].uniformScreenColorLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[15].shaderProgram,
+        'u_screenColor'
+      );
+    this._shaderSets[15].uniformIsMultiplicative = this.gl.getUniformLocation(
+      this._shaderSets[15].shaderProgram,
+      'u_isMultiplicative'
+    );
+
+    // 乗算（Stratight Alpha）
+    this._shaderSets[16].attributePositionLocation = this.gl.getAttribLocation(
+      this._shaderSets[16].shaderProgram,
+      'a_position'
+    );
+    this._shaderSets[16].attributeTexCoordLocation = this.gl.getAttribLocation(
+      this._shaderSets[16].shaderProgram,
+      'a_texCoord'
+    );
+    this._shaderSets[16].samplerTexture0Location = this.gl.getUniformLocation(
+      this._shaderSets[16].shaderProgram,
+      's_texture0'
+    );
+    this._shaderSets[16].uniformMatrixLocation = this.gl.getUniformLocation(
+      this._shaderSets[16].shaderProgram,
+      'u_matrix'
+    );
+    this._shaderSets[16].uniformBaseColorLocation = this.gl.getUniformLocation(
+      this._shaderSets[16].shaderProgram,
+      'u_baseColor'
+    );
+    this._shaderSets[16].uniformMultiplyColorLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[16].shaderProgram,
+        'u_multiplyColor'
+      );
+    this._shaderSets[16].uniformScreenColorLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[16].shaderProgram,
+        'u_screenColor'
+      );
+    this._shaderSets[16].uniformIsMultiplicative = this.gl.getUniformLocation(
+      this._shaderSets[16].shaderProgram,
+      'u_isMultiplicative'
+    );
+
+    // 乗算（クリッピング、Stratight Alpha）
+    this._shaderSets[17].attributePositionLocation = this.gl.getAttribLocation(
+      this._shaderSets[17].shaderProgram,
+      'a_position'
+    );
+    this._shaderSets[17].attributeTexCoordLocation = this.gl.getAttribLocation(
+      this._shaderSets[17].shaderProgram,
+      'a_texCoord'
+    );
+    this._shaderSets[17].samplerTexture0Location = this.gl.getUniformLocation(
+      this._shaderSets[17].shaderProgram,
+      's_texture0'
+    );
+    this._shaderSets[17].samplerTexture1Location = this.gl.getUniformLocation(
+      this._shaderSets[17].shaderProgram,
+      's_texture1'
+    );
+    this._shaderSets[17].uniformMatrixLocation = this.gl.getUniformLocation(
+      this._shaderSets[17].shaderProgram,
+      'u_matrix'
+    );
+    this._shaderSets[17].uniformClipMatrixLocation = this.gl.getUniformLocation(
+      this._shaderSets[17].shaderProgram,
+      'u_clipMatrix'
+    );
+    this._shaderSets[17].uniformChannelFlagLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[17].shaderProgram,
+        'u_channelFlag'
+      );
+    this._shaderSets[17].uniformBaseColorLocation = this.gl.getUniformLocation(
+      this._shaderSets[17].shaderProgram,
+      'u_baseColor'
+    );
+    this._shaderSets[17].uniformMultiplyColorLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[17].shaderProgram,
+        'u_multiplyColor'
+      );
+    this._shaderSets[17].uniformScreenColorLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[17].shaderProgram,
+        'u_screenColor'
+      );
+    this._shaderSets[17].uniformIsMultiplicative = this.gl.getUniformLocation(
+      this._shaderSets[17].shaderProgram,
+      'u_isMultiplicative'
+    );
+
+    // 乗算（クリッピング・反転、Stratight Alpha）
+    this._shaderSets[18].attributePositionLocation = this.gl.getAttribLocation(
+      this._shaderSets[18].shaderProgram,
+      'a_position'
+    );
+    this._shaderSets[18].attributeTexCoordLocation = this.gl.getAttribLocation(
+      this._shaderSets[18].shaderProgram,
+      'a_texCoord'
+    );
+    this._shaderSets[18].samplerTexture0Location = this.gl.getUniformLocation(
+      this._shaderSets[18].shaderProgram,
+      's_texture0'
+    );
+    this._shaderSets[18].samplerTexture1Location = this.gl.getUniformLocation(
+      this._shaderSets[18].shaderProgram,
+      's_texture1'
+    );
+    this._shaderSets[18].uniformMatrixLocation = this.gl.getUniformLocation(
+      this._shaderSets[18].shaderProgram,
+      'u_matrix'
+    );
+    this._shaderSets[18].uniformClipMatrixLocation = this.gl.getUniformLocation(
+      this._shaderSets[18].shaderProgram,
+      'u_clipMatrix'
+    );
+    this._shaderSets[18].uniformChannelFlagLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[18].shaderProgram,
+        'u_channelFlag'
+      );
+    this._shaderSets[18].uniformBaseColorLocation = this.gl.getUniformLocation(
+      this._shaderSets[18].shaderProgram,
+      'u_baseColor'
+    );
+    this._shaderSets[18].uniformMultiplyColorLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[18].shaderProgram,
+        'u_multiplyColor'
+      );
+    this._shaderSets[18].uniformScreenColorLocation =
+      this.gl.getUniformLocation(
+        this._shaderSets[18].shaderProgram,
+        'u_screenColor'
+      );
+    this._shaderSets[18].uniformIsMultiplicative = this.gl.getUniformLocation(
+      this._shaderSets[18].shaderProgram,
+      'u_isMultiplicative'
+    );
   }
 
   /**
@@ -1530,7 +2037,7 @@ export class CubismShader_WebGL {
     const vertShaderSrcCopy = this._vertShaderSrcCopy;
     const fragShaderSrcCopy = this._fragShaderSrcCopy;
 
-    const copyShaderSet = this._shaderSets[10]; // ShaderNames.Copy = 10
+    const copyShaderSet = this._shaderSets[ShaderNames.ShaderNames_ShaderCount]; // ShaderNames.Copy = 19
     copyShaderSet.shaderProgram = this.loadShaderProgram(
       vertShaderSrcCopy,
       fragShaderSrcCopy
@@ -1548,7 +2055,7 @@ export class CubismShader_WebGL {
       'u_baseColor'
     );
 
-    let shaderSetIndex = 11;
+    let shaderSetIndex = ShaderNames.ShaderNames_ShaderCount + 1;
     // ブレンドモード用シェーダーの設定
     for (
       let colorBlendIndex = 0;
@@ -1713,6 +2220,13 @@ export class CubismShader_WebGL {
           's_blendTexture'
         );
 
+      // PreMultipliedAlphaのフラグ
+      this._shaderSets[shaderSetIndex].uniformIsPreMultipliedAlpha =
+        this.gl.getUniformLocation(
+          this._shaderSets[shaderSetIndex].shaderProgram,
+          'u_isPreMultipliedAlpha'
+        );
+
       // クリップ対象の場合
       if (
         shaderTypeIndex == ShaderType.ShaderType_Masked ||
@@ -1762,9 +2276,9 @@ export class CubismShader_WebGL {
     fragmentShaderSource: string
   ): WebGLProgram {
     // Create Shader Program
-    let shaderProgram: WebGLProgram = this.gl.createProgram();
+    const shaderProgram: WebGLProgram = this.gl.createProgram();
 
-    let vertShader = this.compileShaderSource(
+    const vertShader = this.compileShaderSource(
       this.gl.VERTEX_SHADER,
       vertexShaderSource
     );
@@ -1774,7 +2288,7 @@ export class CubismShader_WebGL {
       return 0;
     }
 
-    let fragShader = this.compileShaderSource(
+    const fragShader = this.compileShaderSource(
       this.gl.FRAGMENT_SHADER,
       fragmentShaderSource
     );
@@ -1801,14 +2315,11 @@ export class CubismShader_WebGL {
       CubismLogError('Failed to link program: {0}', shaderProgram);
 
       this.gl.deleteShader(vertShader);
-      vertShader = 0;
 
       this.gl.deleteShader(fragShader);
-      fragShader = 0;
 
       if (shaderProgram) {
         this.gl.deleteProgram(shaderProgram);
-        shaderProgram = 0;
       }
 
       return 0;
@@ -1905,6 +2416,9 @@ export class CubismShader_WebGL {
   _fragShaderSrcPremultipliedAlpha: string; // プレマルチプライドアルファ用のフラグメントシェーダーのソース
   _fragShaderSrcMaskPremultipliedAlpha: string; // マスク用プレマルチプライドアルファのフラグメントシェーダーのソース
   _fragShaderSrcMaskInvertedPremultipliedAlpha: string; // 反転マスク用プレマルチプライドアルファのフラグメントシェーダーのソース
+  _fragShaderSrcStraightAlpha: string; // ストレートアルファ用のフラグメントシェーダーのソース
+  _fragShaderSrcMaskStraightAlpha: string; // マスク用ストレートアルファのフラグメントシェーダーのソース
+  _fragShaderSrcMaskInvertedStraightAlpha: string; // 反転マスク用ストレートアルファのフラグメントシェーダーのソース
 
   _vertShaderSrcCopy: string; // 頂点シェーダーのソース
   _fragShaderSrcCopy: string; // コピー用のフラグメントシェーダーのソース
@@ -2010,6 +2524,8 @@ export class CubismShaderSet {
   uniformScreenColorLocation: WebGLUniformLocation; // シェーダープログラムに渡す変数のアドレス（ScreenColor）
   samplerFrameBufferTextureLocation: WebGLUniformLocation; // シェーダープログラムに渡す変数のアドレス（BlendTexture）
   uniformInvertMaskFlagLocation: WebGLUniformLocation; // シェーダープログラムに渡す変数のアドレス（InvertMask）
+  uniformIsPreMultipliedAlpha: WebGLUniformLocation; // シェーダープログラムに渡す変数のアドレス（isPremultipiedAlpha）
+  uniformIsMultiplicative: WebGLUniformLocation; // シェーダープログラムに渡す変数のアドレス（isMultiplicative）
 }
 
 /**
@@ -2022,7 +2538,7 @@ export enum ShaderNames {
   // Normal
   ShaderNames_NormalPremultipliedAlpha,
   ShaderNames_NormalMaskedPremultipliedAlpha,
-  ShaderNames_NomralMaskedInvertedPremultipliedAlpha,
+  ShaderNames_NormalMaskedInvertedPremultipliedAlpha,
 
   // Add
   ShaderNames_AddPremultipliedAlpha,
@@ -2033,6 +2549,21 @@ export enum ShaderNames {
   ShaderNames_MultPremultipliedAlpha,
   ShaderNames_MultMaskedPremultipliedAlpha,
   ShaderNames_MultMaskedPremultipliedAlphaInverted,
+
+  // StraightAlpha
+  ShaderNames_NormalStraightAlpha,
+  ShaderNames_NormalMaskedStraightAlpha,
+  ShaderNames_NormalMaskedInvertedStraightAlpha,
+
+  // StraightAlpha Add
+  ShaderNames_AddStraightAlpha,
+  ShaderNames_AddMaskedStraightAlpha,
+  ShaderNames_AddMaskedInvertedStraightAlpha,
+
+  // StraightAlpha Mult
+  ShaderNames_MultStraightAlpha,
+  ShaderNames_MultMaskedStraightAlpha,
+  ShaderNames_MultMaskedInvertedStraightAlpha,
 
   // ShaderCount
   ShaderNames_ShaderCount

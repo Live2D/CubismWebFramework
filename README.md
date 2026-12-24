@@ -28,8 +28,9 @@ For compatibility with previous versions of Cubism SDK, please refer to [here](h
 
 ### Node.js
 
-* 25.8.2
-* 24.14.1
+* 26.15.0
+* 24.24.0
+* 22.24.0
 
 
 ### TypeScript

@@ -27,6 +27,7 @@ export class CubismBreath {
    */
   public static delete(instance: CubismBreath): void {
     if (instance != null) {
+      // eslint-disable-next-line no-useless-assignment
       instance = null;
     }
   }

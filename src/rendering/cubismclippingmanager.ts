@@ -9,7 +9,11 @@ import { Constant } from '../live2dcubismframework';
 import { csmRect } from '../type/csmrectf';
 import { CubismMatrix44 } from '../math/cubismmatrix44';
 import { CubismModel } from '../model/cubismmodel';
-import { CubismClippingContext, CubismTextureColor } from './cubismrenderer';
+import {
+  CubismClippingContext,
+  CubismTextureColor,
+  DrawableObjectType
+} from './cubismrenderer';
 import { CubismLogError, CubismLogWarning } from '../utils/cubismdebug';
 
 const ColorChannelCount = 4; // 実験時に1チャンネルの場合は1、RGBだけの場合は3、アルファも含める場合は4
@@ -264,8 +268,39 @@ export abstract class CubismClippingManager<
       // １つのクリッピングマスクに関して
       const cc: T_ClippingContext = this._clippingContextListForMask[clipIndex];
 
-      // このクリップを利用する描画オブジェクト群全体を囲む矩形を計算
-      this.calcClippedDrawableTotalBounds(model, cc);
+      const clippedDrawableIndices: number[] =
+        this.resolveClippedDrawableIndices(
+          model,
+          cc,
+          DrawableObjectType.DrawableObjectType_Drawable
+        );
+
+      if (this.calcMaskDrawableTotalBounds(model, cc)) {
+        // 矩形はマスクDrawableで求め、_isUsingは被マスクDrawableの有無で決定する
+        cc._isUsing = this.hasAnyValidDrawableVertices(
+          model,
+          clippedDrawableIndices,
+          clippedDrawableIndices.length
+        );
+      } else {
+        // マスクDrawableが空の場合は被マスクDrawable基準の矩形へフォールバックする
+        const rectsize = this.accumulateDrawableIndicesBounds(
+          model,
+          clippedDrawableIndices,
+          clippedDrawableIndices.length
+        );
+
+        if (rectsize.minX != Number.MAX_VALUE) {
+          cc._isUsing = true;
+          this.applyBoundsToRect(cc._allClippedDrawRect, rectsize);
+        } else {
+          cc._isUsing = false;
+          cc._allClippedDrawRect.x = 0.0;
+          cc._allClippedDrawRect.y = 0.0;
+          cc._allClippedDrawRect.width = 0.0;
+          cc._allClippedDrawRect.height = 0.0;
+        }
+      }
 
       if (cc._isUsing) {
         usingClipCount++; // 使用中としてカウント
@@ -302,8 +337,8 @@ export abstract class CubismClippingManager<
         const allClippedDrawRect: csmRect = clipContext._allClippedDrawRect; //このマスクを使う、全ての描画オブジェクトの論理座標上の囲み矩形
         const layoutBoundsOnTex01 = clipContext._layoutBounds; //この中にマスクを収める
         const margin = 0.05;
-        let scaleX = 0.0;
-        let scaleY = 0.0;
+        let scaleX: number;
+        let scaleY: number;
         const ppu: number = model.getPixelsPerUnit();
         const maskPixelSize: number = clipContext
           .getClippingManager()
@@ -368,8 +403,40 @@ export abstract class CubismClippingManager<
       // １つのクリッピングマスクに関して
       const cc: T_ClippingContext = this._clippingContextListForMask[clipIndex];
 
-      // このクリップを利用する描画オブジェクト群全体を囲む矩形を計算
-      this.calcClippedOffscreenTotalBounds(model, cc);
+      const clippedDrawableIndices: number[] =
+        this.resolveClippedDrawableIndices(
+          model,
+          cc,
+          DrawableObjectType.DrawableObjectType_Offscreen
+        );
+
+      // HighPrecisionMaskは区画分けが起きないため、マスクDrawable基準で矩形を求める
+      if (this.calcMaskDrawableTotalBounds(model, cc)) {
+        // 矩形はマスクDrawableで求め、_isUsingは被マスクDrawableの有無で決定する
+        cc._isUsing = this.hasAnyValidDrawableVertices(
+          model,
+          clippedDrawableIndices,
+          clippedDrawableIndices.length
+        );
+      } else {
+        // マスクDrawableが空の場合は被マスクDrawable基準の矩形へフォールバックする
+        const rectsize = this.accumulateDrawableIndicesBounds(
+          model,
+          clippedDrawableIndices,
+          clippedDrawableIndices.length
+        );
+
+        if (rectsize.minX != Number.MAX_VALUE) {
+          cc._isUsing = true;
+          this.applyBoundsToRect(cc._allClippedDrawRect, rectsize);
+        } else {
+          cc._isUsing = false;
+          cc._allClippedDrawRect.x = 0.0;
+          cc._allClippedDrawRect.y = 0.0;
+          cc._allClippedDrawRect.width = 0.0;
+          cc._allClippedDrawRect.height = 0.0;
+        }
+      }
 
       if (cc._isUsing) {
         usingClipCount++; //使用中としてカウント
@@ -408,8 +475,8 @@ export abstract class CubismClippingManager<
       const allClippedDrawRect = clipContext._allClippedDrawRect; //このマスクを使う、全ての描画オブジェクトの論理座標上の囲み矩形
       const layoutBoundsOnTex01 = clipContext._layoutBounds; //この中にマスクを収める
       const margin = 0.05;
-      let scaleX = 0.0;
-      let scaleY = 0.0;
+      let scaleX: number;
+      let scaleY: number;
       const ppu = model.getPixelsPerUnit();
       const maskPixel = clipContext
         .getClippingManager()
@@ -446,102 +513,6 @@ export abstract class CubismClippingManager<
       // clipContext * mvp^-1
       const invertMvp = mvp.getInvert();
       clipContext._matrixForDraw.multiplyByMatrix(invertMvp);
-    }
-  }
-
-  /**
-   * マスクを使う描画オブジェクトの全体の矩形を計算する。
-   *
-   * @param model モデルのインスタンス
-   * @param clippingContext クリッピングコンテキスト
-   */
-  public calcClippedOffscreenTotalBounds(
-    model: CubismModel,
-    clippingContext: T_ClippingContext
-  ): void {
-    // 被クリッピングマスク（マスクされる描画オブジェクト）の全体の矩形
-    let clippedDrawTotalMinX = Number.MAX_VALUE,
-      clippedDrawTotalMinY = Number.MAX_VALUE;
-    let clippedDrawTotalMaxX = -Number.MAX_VALUE,
-      clippedDrawTotalMaxY = -Number.MAX_VALUE;
-
-    // このマスクが実際に必要か判定する
-    // このクリッピングを利用する「描画オブジェクト」がひとつでも使用可能であればマスクを生成する必要がある
-    const clippedOffscreenCount =
-      clippingContext._clippedOffscreenIndexList.length;
-
-    const clippedOffscreenChildDrawableIndexList = new Array<number>();
-    for (
-      let clippedOffscreenIndex = 0;
-      clippedOffscreenIndex < clippedOffscreenCount;
-      clippedOffscreenIndex++
-    ) {
-      // マスクを使用する描画オブジェクトの描画される矩形を求める
-      const offscreenIndex =
-        clippingContext._clippedOffscreenIndexList[clippedOffscreenIndex];
-
-      this.getOffscreenChildDrawableIndexList(
-        model,
-        offscreenIndex,
-        clippedOffscreenChildDrawableIndexList
-      );
-    }
-
-    const childDrawableCount = clippedOffscreenChildDrawableIndexList.length;
-    for (
-      let childDrawableIndex = 0;
-      childDrawableIndex < childDrawableCount;
-      childDrawableIndex++
-    ) {
-      const drawableVertexCount = model.getDrawableVertexCount(
-        clippedOffscreenChildDrawableIndexList[childDrawableIndex]
-      );
-      const drawableVertexes = model.getDrawableVertices(
-        clippedOffscreenChildDrawableIndexList[childDrawableIndex]
-      );
-
-      let minX = Number.MAX_VALUE,
-        minY = Number.MAX_VALUE;
-      let maxX = -Number.MAX_VALUE,
-        maxY = -Number.MAX_VALUE;
-
-      const loop = drawableVertexCount * Constant.vertexStep;
-      for (
-        let pi = Constant.vertexOffset;
-        pi < loop;
-        pi += Constant.vertexStep
-      ) {
-        const x = drawableVertexes[pi];
-        const y = drawableVertexes[pi + 1];
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
-      }
-
-      if (minX == Number.MAX_VALUE) continue; //有効な点がひとつも取れなかったのでスキップする
-
-      // 全体の矩形に反映
-      if (minX < clippedDrawTotalMinX) clippedDrawTotalMinX = minX;
-      if (minY < clippedDrawTotalMinY) clippedDrawTotalMinY = minY;
-      if (maxX > clippedDrawTotalMaxX) clippedDrawTotalMaxX = maxX;
-      if (maxY > clippedDrawTotalMaxY) clippedDrawTotalMaxY = maxY;
-    }
-
-    if (clippedDrawTotalMinX == Number.MAX_VALUE) {
-      clippingContext._allClippedDrawRect.x = 0.0;
-      clippingContext._allClippedDrawRect.y = 0.0;
-      clippingContext._allClippedDrawRect.width = 0.0;
-      clippingContext._allClippedDrawRect.height = 0.0;
-      clippingContext._isUsing = false;
-    } else {
-      clippingContext._isUsing = true;
-      const w = clippedDrawTotalMaxX - clippedDrawTotalMinX;
-      const h = clippedDrawTotalMaxY - clippedDrawTotalMinY;
-      clippingContext._allClippedDrawRect.x = clippedDrawTotalMinX;
-      clippingContext._allClippedDrawRect.y = clippedDrawTotalMinY;
-      clippingContext._allClippedDrawRect.width = w;
-      clippingContext._allClippedDrawRect.height = h;
     }
   }
 
@@ -834,102 +805,259 @@ export abstract class CubismClippingManager<
   }
 
   /**
-   * マスクされる描画オブジェクト群全体を囲む矩形（モデル座標系）を計算する
+   * 被マスクDrawable群のインデックス列を解決する
    * @param model モデルのインスタンス
    * @param clippingContext クリッピングマスクのコンテキスト
+   * @param drawableObjectType 描画オブジェクトの種類
    */
-  public calcClippedDrawableTotalBounds(
+  public resolveClippedDrawableIndices(
+    model: CubismModel,
+    clippingContext: T_ClippingContext,
+    drawableObjectType: DrawableObjectType
+  ): number[] {
+    const clippedOffscreenChildDrawableIndexList: number[] =
+      new Array<number>();
+    let drawableIndices: number[];
+
+    const clippedOffscreenCount: number =
+      clippingContext._clippedOffscreenIndexList.length;
+
+    switch (drawableObjectType) {
+      case DrawableObjectType.DrawableObjectType_Drawable:
+      default: {
+        drawableIndices = clippingContext._clippedDrawableIndexList;
+        break;
+      }
+      case DrawableObjectType.DrawableObjectType_Offscreen: {
+        for (
+          let clippedOffscreenIndex = 0;
+          clippedOffscreenIndex < clippedOffscreenCount;
+          clippedOffscreenIndex++
+        ) {
+          // マスクを使用する描画オブジェクトの描画される矩形を求める
+          const offscreenIndex =
+            clippingContext._clippedOffscreenIndexList[clippedOffscreenIndex];
+
+          this.getOffscreenChildDrawableIndexList(
+            model,
+            offscreenIndex,
+            clippedOffscreenChildDrawableIndexList
+          );
+        }
+        drawableIndices = clippedOffscreenChildDrawableIndexList;
+        break;
+      }
+    }
+    return drawableIndices;
+  }
+
+  /**
+   * 低精度マスク用に被マスクDrawable群全体を囲む矩形（モデル座標系）を計算する
+   * @param model モデルのインスタンス
+   * @param clippingContext クリッピングマスクのコンテキスト
+   * @param drawableObjectType 描画オブジェクトの種類
+   */
+  public calcClippedTotalBounds(
+    model: CubismModel,
+    clippingContext: T_ClippingContext,
+    drawableObjectType: DrawableObjectType
+  ): void {
+    const clippedDrawableIndices: number[] = this.resolveClippedDrawableIndices(
+      model,
+      clippingContext,
+      drawableObjectType
+    );
+    // 被マスクDrawable群全体を囲む矩形を求める。有効な頂点があるかで_isUsingが決まる
+    const rectsize = this.accumulateDrawableIndicesBounds(
+      model,
+      clippedDrawableIndices,
+      clippedDrawableIndices.length
+    );
+    if (rectsize.minX != Number.MAX_VALUE) {
+      clippingContext._isUsing = true;
+      this.applyBoundsToRect(clippingContext._allClippedDrawRect, rectsize);
+    } else {
+      clippingContext._isUsing = false;
+      clippingContext._allClippedDrawRect.x = 0.0;
+      clippingContext._allClippedDrawRect.y = 0.0;
+      clippingContext._allClippedDrawRect.width = 0.0;
+      clippingContext._allClippedDrawRect.height = 0.0;
+    }
+  }
+
+  /**
+   * マスクDrawable群全体を囲む矩形（モデル座標系）を計算し、_allClippedDrawRectを上書きする
+   * HighPrecisionMask有効時に区画分けが起きないことを利用し、マスクDrawable基準で
+   * 矩形を求めることでマスク端のチラつきを抑制する。
+   * 更新するのは矩形のみとする。_isUsingの設定は呼び出し側の責務とする。
+   * @param model モデルのインスタンス
+   * @param clippingContext クリッピングマスクのコンテキスト
+   * @return _allClippedDrawRectを上書きしたか
+   */
+  public calcMaskDrawableTotalBounds(
     model: CubismModel,
     clippingContext: T_ClippingContext
-  ): void {
-    // 被クリッピングマスク（マスクされる描画オブジェクト）の全体の矩形
-    let clippedDrawTotalMinX: number = Number.MAX_VALUE;
-    let clippedDrawTotalMinY: number = Number.MAX_VALUE;
-    let clippedDrawTotalMaxX: number = Number.MIN_VALUE;
-    let clippedDrawTotalMaxY: number = Number.MIN_VALUE;
+  ): boolean {
+    // マスクDrawable群全体を囲む矩形を求める
+    const rectsize = this.accumulateDrawableIndicesBounds(
+      model,
+      clippingContext._clippingIdList,
+      clippingContext._clippingIdCount
+    );
+    if (rectsize.minX == Number.MAX_VALUE) {
+      // マスクDrawableに有効な頂点がなければ矩形を確定できないためfalseを返す
+      return false;
+    }
+    this.applyBoundsToRect(clippingContext._allClippedDrawRect, rectsize);
+    return true;
+  }
 
-    // このマスクが実際に必要か判定する
-    // このクリッピングを利用する「描画オブジェクト」がひとつでも使用可能であればマスクを生成する必要がある
-    const clippedDrawCount: number =
-      clippingContext._clippedDrawableIndexList.length;
+  /**
+   * ひとつのDrawableの頂点群を囲む矩形（モデル座標系）のmin/maxを求める
+   * @param drawableVertexes 頂点配列
+   * @param drawableVertexCount 頂点数
+   * @return 頂点群を囲む矩形オブジェクト
+   */
+  public calcDrawableVerticesBounds(
+    drawableVertexes: Float32Array,
+    drawableVertexCount: number
+  ): { minX: number; minY: number; maxX: number; maxY: number } {
+    const rectsize = {
+      minX: Number.MAX_VALUE,
+      minY: Number.MAX_VALUE,
+      maxX: -Number.MAX_VALUE,
+      maxY: -Number.MAX_VALUE
+    };
+    const loop: number = drawableVertexCount * Constant.vertexStep;
+    for (
+      let pi: number = Constant.vertexOffset;
+      pi < loop;
+      pi += Constant.vertexStep
+    ) {
+      const x: number = drawableVertexes[pi];
+      const y: number = drawableVertexes[pi + 1];
+
+      if (x < rectsize.minX) {
+        rectsize.minX = x;
+      }
+      if (x > rectsize.maxX) {
+        rectsize.maxX = x;
+      }
+      if (y < rectsize.minY) {
+        rectsize.minY = y;
+      }
+      if (y > rectsize.maxY) {
+        rectsize.maxY = y;
+      }
+    }
+    return rectsize;
+  }
+
+  /**
+   * Drawableインデックス群全体を囲む矩形（モデル座標系）のmin/maxを求める
+   * @param model モデルのインスタンス
+   * @param drawableIndices Drawableインデックス群の配列
+   * @param drawableCount Drawableインデックス群の数
+   * @return 頂点群を囲む矩形オブジェクト
+   */
+  public accumulateDrawableIndicesBounds(
+    model: CubismModel,
+    drawableIndices: Array<number> | Int32Array,
+    drawableCount: number
+  ): { minX: number; minY: number; maxX: number; maxY: number } {
+    const rectsize = {
+      minX: Number.MAX_VALUE,
+      minY: Number.MAX_VALUE,
+      maxX: -Number.MAX_VALUE,
+      maxY: -Number.MAX_VALUE
+    };
 
     for (
-      let clippedDrawableIndex = 0;
-      clippedDrawableIndex < clippedDrawCount;
-      clippedDrawableIndex++
+      let drawableIndex: number = 0;
+      drawableIndex < drawableCount;
+      drawableIndex++
     ) {
-      // マスクを使用する描画オブジェクトの描画される矩形を求める
-      const drawableIndex: number =
-        clippingContext._clippedDrawableIndexList[clippedDrawableIndex];
-
-      const drawableVertexCount: number =
-        model.getDrawableVertexCount(drawableIndex);
-      const drawableVertexes: Float32Array =
-        model.getDrawableVertices(drawableIndex);
-
-      let minX: number = Number.MAX_VALUE;
-      let minY: number = Number.MAX_VALUE;
-      let maxX: number = -Number.MAX_VALUE;
-      let maxY: number = -Number.MAX_VALUE;
-
-      const loop: number = drawableVertexCount * Constant.vertexStep;
-      for (
-        let pi: number = Constant.vertexOffset;
-        pi < loop;
-        pi += Constant.vertexStep
-      ) {
-        const x: number = drawableVertexes[pi];
-        const y: number = drawableVertexes[pi + 1];
-
-        if (x < minX) {
-          minX = x;
-        }
-        if (x > maxX) {
-          maxX = x;
-        }
-        if (y < minY) {
-          minY = y;
-        }
-        if (y > maxY) {
-          maxY = y;
-        }
-      }
-
-      // 有効な点が一つも取れなかったのでスキップ
-      if (minX == Number.MAX_VALUE) {
+      const drawableVertexCount: number = model.getDrawableVertexCount(
+        drawableIndices[drawableIndex]
+      );
+      const drawableVertexes: Float32Array = model.getDrawableVertices(
+        drawableIndices[drawableIndex]
+      );
+      const drawableRectSize = this.calcDrawableVerticesBounds(
+        drawableVertexes,
+        drawableVertexCount
+      );
+      if (drawableRectSize.minX == Number.MAX_VALUE) {
+        // 有効な点が一つも取れなかったのでスキップ
         continue;
       }
 
       // 全体の矩形に反映
-      if (minX < clippedDrawTotalMinX) {
-        clippedDrawTotalMinX = minX;
+      if (drawableRectSize.minX < rectsize.minX) {
+        rectsize.minX = drawableRectSize.minX;
       }
-      if (minY < clippedDrawTotalMinY) {
-        clippedDrawTotalMinY = minY;
+      if (drawableRectSize.minY < rectsize.minY) {
+        rectsize.minY = drawableRectSize.minY;
       }
-      if (maxX > clippedDrawTotalMaxX) {
-        clippedDrawTotalMaxX = maxX;
+      if (drawableRectSize.maxX > rectsize.maxX) {
+        rectsize.maxX = drawableRectSize.maxX;
       }
-      if (maxY > clippedDrawTotalMaxY) {
-        clippedDrawTotalMaxY = maxY;
-      }
-
-      if (clippedDrawTotalMinX == Number.MAX_VALUE) {
-        clippingContext._allClippedDrawRect.x = 0.0;
-        clippingContext._allClippedDrawRect.y = 0.0;
-        clippingContext._allClippedDrawRect.width = 0.0;
-        clippingContext._allClippedDrawRect.height = 0.0;
-        clippingContext._isUsing = false;
-      } else {
-        clippingContext._isUsing = true;
-        const w: number = clippedDrawTotalMaxX - clippedDrawTotalMinX;
-        const h: number = clippedDrawTotalMaxY - clippedDrawTotalMinY;
-        clippingContext._allClippedDrawRect.x = clippedDrawTotalMinX;
-        clippingContext._allClippedDrawRect.y = clippedDrawTotalMinY;
-        clippingContext._allClippedDrawRect.width = w;
-        clippingContext._allClippedDrawRect.height = h;
+      if (drawableRectSize.maxY > rectsize.maxY) {
+        rectsize.maxY = drawableRectSize.maxY;
       }
     }
+
+    // 有効な点が一つも取れなかった場合は、rectsize.minXがNumber.MAX_VALUEのまま
+    return rectsize;
+  }
+
+  /**
+   * Drawableインデックス群に有効な頂点を持つDrawableが一つでもあるかを判定する
+   * @param model モデルのインスタンス
+   * @param drawableIndices Drawableインデックス群の配列
+   * @param drawableCount Drawableインデックス群の数
+   * @return 有効な頂点を持つDrawableがひとつ以上あるか
+   */
+  public hasAnyValidDrawableVertices(
+    model: CubismModel,
+    drawableIndices: Array<number>,
+    drawableCount: number
+  ): boolean {
+    for (
+      let drawableIndex: number = 0;
+      drawableIndex < drawableCount;
+      drawableIndex++
+    ) {
+      const drawableVertexCount: number = model.getDrawableVertexCount(
+        drawableIndices[drawableIndex]
+      );
+      const drawableVertexes: Float32Array = model.getDrawableVertices(
+        drawableIndices[drawableIndex]
+      );
+      const rectsize = this.calcDrawableVerticesBounds(
+        drawableVertexes,
+        drawableVertexCount
+      );
+      if (rectsize.minX != Number.MAX_VALUE) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * min/maxから矩形（モデル座標系）を求めてrectに格納する
+   * @param rect 設定先の矩形
+   * @param rectsize 矩形のサイズ {minX, minY, maxX, maxY}
+   */
+  public applyBoundsToRect(
+    rect: csmRect,
+    rectsize: { minX: number; minY: number; maxX: number; maxY: number }
+  ): void {
+    rect.x = rectsize.minX;
+    rect.y = rectsize.minY;
+    rect.width = rectsize.maxX - rectsize.minX;
+    rect.height = rectsize.maxY - rectsize.minY;
   }
 
   /**

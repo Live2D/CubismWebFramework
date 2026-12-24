@@ -64,7 +64,6 @@ export class CubismPhysics {
   public static delete(physics: CubismPhysics): void {
     if (physics != null) {
       physics.release();
-      physics = null;
     }
   }
 
@@ -76,7 +75,7 @@ export class CubismPhysics {
   public parse(physicsJson: ArrayBuffer, size: number): void {
     this._physicsRig = new CubismPhysicsRig();
 
-    let json: CubismPhysicsJson = new CubismPhysicsJson(physicsJson, size);
+    const json: CubismPhysicsJson = new CubismPhysicsJson(physicsJson, size);
 
     this._physicsRig.gravity = json.getGravity();
     this._physicsRig.wind = json.getWind();
@@ -270,8 +269,6 @@ export class CubismPhysics {
     this.initialize();
 
     json.release();
-    json = void 0;
-    json = null;
   }
 
   /**
@@ -392,10 +389,9 @@ export class CubismPhysics {
           continue;
         }
 
-        let translation: CubismVector2 = new CubismVector2();
-        translation = currentParticles[particleIndex].position.substract(
-          currentParticles[particleIndex - 1].position
-        );
+        const translation: CubismVector2 = currentParticles[
+          particleIndex
+        ].position.substract(currentParticles[particleIndex - 1].position);
 
         outputValue = currentOutputs[i].getValue(
           translation,
@@ -536,9 +532,6 @@ export class CubismPhysics {
         ++settingIndex
       ) {
         currentSetting = this._physicsRig.settings[settingIndex];
-        currentOutputs = this._physicsRig.outputs.slice(
-          currentSetting.baseOutputIndex
-        );
         for (let i = 0; i < currentSetting.outputCount; ++i) {
           this._previousRigOutputs[settingIndex].outputs[i] =
             this._currentRigOutputs[settingIndex].outputs[i];
@@ -1095,10 +1088,10 @@ function updateParticles(
 ) {
   let delay: number;
   let radian: number;
-  let direction: CubismVector2 = new CubismVector2(0.0, 0.0);
-  let velocity: CubismVector2 = new CubismVector2(0.0, 0.0);
-  let force: CubismVector2 = new CubismVector2(0.0, 0.0);
-  let newDirection: CubismVector2 = new CubismVector2(0.0, 0.0);
+  let direction: CubismVector2;
+  let velocity: CubismVector2;
+  let force: CubismVector2;
+  let newDirection: CubismVector2;
 
   strand[0].position = new CubismVector2(
     totalTranslation.x,
@@ -1187,7 +1180,7 @@ function updateParticlesForStabilization(
   windDirection: CubismVector2,
   thresholdValue: number
 ) {
-  let force: CubismVector2 = new CubismVector2(0.0, 0.0);
+  let force: CubismVector2;
 
   strand[0].position = new CubismVector2(
     totalTranslation.x,

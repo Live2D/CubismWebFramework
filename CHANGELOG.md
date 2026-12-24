@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 
+## [5-r.6] - 2026-12-24
+
+### Added
+
+* Add `CubismCdiJson` class ported from Cubism Native Framework.
+* Add a function to get the `.cdi3.json` file name from `.model3.json`.
+
+### Changed
+
+* Change to enable be able to handle rendering when images are loaded via `straight alpha`.
+* Change mask rectangle calculation to be based on the mask Drawable when HighPrecisionMask is enabled.
+* Change the masked drawing shaders to clip fragments outside the mask rectangle.
+
+### Fixed
+
+* Fix a bug where flickering occurred when the offscreen size changed, such as when resizing the window.
+* Fix an issue where model update would stop when memory growth happened.
+* Fix `drawDrawable()` and `drawOffscreen()` methods in `CubismRenderer_WebGL` class to fully skip clipping mask processing when the mask is not in use.
+* Fix an issue where an error occurred when drawing a model with no valid shader program set.
+* Fix `CubismModel` index-based Setter/Getter methods to validate index range and return safely with an error log instead of crashing on out-of-range access.
+* Fix a crash where `CubismLog*` functions were undefined when `CSM_LOG_LEVEL` was set to a level that excludes them.
+* Fix typos in `ShaderNames`.
+* Fix an issue where `CubismModel.setParameterValueByIndex()` assigned to the same variable twice in a single expression.
+* Fix an issue where the `clean` task in `.vscode/tasks.json` failed because it called the non-existent `clear` script.
+
+
 ## [5-r.5] - 2026-04-02
 
 ### Added
@@ -433,6 +459,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 * Reformat code using Prettier and ESLint.
 
 
+[5-r.6]: https://github.com/Live2D/CubismWebFramework/compare/5-r.5...5-r.6
 [5-r.5]: https://github.com/Live2D/CubismWebFramework/compare/5-r.5-beta.3.1...5-r.5
 [5-r.5-beta.3.1]: https://github.com/Live2D/CubismWebFramework/compare/5-r.5-beta.3...5-r.5-beta.3.1
 [5-r.5-beta.3]: https://github.com/Live2D/CubismWebFramework/compare/5-r.5-beta.2...5-r.5-beta.3
