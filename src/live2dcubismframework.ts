@@ -64,6 +64,7 @@ export function csmDelete<T>(address: T): void {
     return;
   }
 
+  // eslint-disable-next-line no-useless-assignment
   address = void 0;
 }
 

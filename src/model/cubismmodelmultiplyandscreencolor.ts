@@ -7,7 +7,7 @@
 
 import { CubismTextureColor } from '../rendering/cubismrenderer';
 import { CubismModelObjectType, NoOffscreenIndex } from './cubismmodel';
-import { CubismLogWarning } from '../utils/cubismdebug';
+import { CubismDebug } from '../utils/cubismdebug';
 
 /**
  * SDK側から与えられた描画オブジェクトの乗算色・スクリーン色上書きフラグと
@@ -155,80 +155,6 @@ export class CubismModelMultiplyAndScreenColor {
   }
 
   /**
-   * Outputs a warning message for index out of range errors.
-   *
-   * @param functionName Name of the calling function
-   * @param index The invalid index value
-   * @param maxIndex The maximum valid index (length - 1)
-   */
-  private warnIndexOutOfRange(
-    functionName: string,
-    index: number,
-    maxIndex: number
-  ): void {
-    CubismLogWarning(
-      `${functionName}: index is out of range. index=${index}, valid range=[0, ${maxIndex}].`
-    );
-  }
-
-  /**
-   * Validates if the given part index is within valid range.
-   *
-   * @param index Part index to validate
-   * @param functionName Name of the calling function for error reporting
-   * @return true if the index is valid; otherwise false
-   */
-  private isValidPartIndex(index: number, functionName: string): boolean {
-    if (index < 0 || index >= this._model.getPartCount()) {
-      this.warnIndexOutOfRange(
-        functionName,
-        index,
-        this._model.getPartCount() - 1
-      );
-      return false;
-    }
-    return true;
-  }
-
-  /**
-   * Validates if the given drawable index is within valid range.
-   *
-   * @param index Drawable index to validate
-   * @param functionName Name of the calling function for error reporting
-   * @return true if the index is valid; otherwise false
-   */
-  private isValidDrawableIndex(index: number, functionName: string): boolean {
-    if (index < 0 || index >= this._model.getDrawableCount()) {
-      this.warnIndexOutOfRange(
-        functionName,
-        index,
-        this._model.getDrawableCount() - 1
-      );
-      return false;
-    }
-    return true;
-  }
-
-  /**
-   * Validates if the given offscreen index is within valid range.
-   *
-   * @param index Offscreen index to validate
-   * @param functionName Name of the calling function for error reporting
-   * @return true if the index is valid; otherwise false
-   */
-  private isValidOffscreenIndex(index: number, functionName: string): boolean {
-    if (index < 0 || index >= this._model.getOffscreenCount()) {
-      this.warnIndexOutOfRange(
-        functionName,
-        index,
-        this._model.getOffscreenCount() - 1
-      );
-      return false;
-    }
-    return true;
-  }
-
-  /**
    * Sets the flag indicating whether the color set at runtime is used as the multiply color for the entire model during rendering.
    *
    * @param value true if the color set at runtime is to be used; otherwise false.
@@ -272,9 +198,16 @@ export class CubismModelMultiplyAndScreenColor {
    * @param value true enable override, false to disable
    */
   public setPartMultiplyColorEnabled(partIndex: number, value: boolean): void {
-    if (!this.isValidPartIndex(partIndex, 'setPartMultiplyColorEnabled')) {
+    if (
+      !CubismDebug.isValidIndex(
+        partIndex,
+        this._model.getPartCount(),
+        'setPartMultiplyColorEnabled'
+      )
+    ) {
       return;
     }
+
     this.setPartColorEnabled(
       partIndex,
       value,
@@ -292,9 +225,16 @@ export class CubismModelMultiplyAndScreenColor {
    * @return true if the color information from the SDK is used; otherwise false.
    */
   public getPartMultiplyColorEnabled(partIndex: number): boolean {
-    if (!this.isValidPartIndex(partIndex, 'getPartMultiplyColorEnabled')) {
+    if (
+      !CubismDebug.isValidIndex(
+        partIndex,
+        this._model.getPartCount(),
+        'getPartMultiplyColorEnabled'
+      )
+    ) {
       return false;
     }
+
     return this._userPartMultiplyColors[partIndex].isOverridden;
   }
 
@@ -306,9 +246,16 @@ export class CubismModelMultiplyAndScreenColor {
    * @param value true enable override, false to disable
    */
   public setPartScreenColorEnabled(partIndex: number, value: boolean): void {
-    if (!this.isValidPartIndex(partIndex, 'setPartScreenColorEnabled')) {
+    if (
+      !CubismDebug.isValidIndex(
+        partIndex,
+        this._model.getPartCount(),
+        'setPartScreenColorEnabled'
+      )
+    ) {
       return;
     }
+
     this.setPartColorEnabled(
       partIndex,
       value,
@@ -326,9 +273,16 @@ export class CubismModelMultiplyAndScreenColor {
    * @return true if the color information from the SDK is used; otherwise false.
    */
   public getPartScreenColorEnabled(partIndex: number): boolean {
-    if (!this.isValidPartIndex(partIndex, 'getPartScreenColorEnabled')) {
+    if (
+      !CubismDebug.isValidIndex(
+        partIndex,
+        this._model.getPartCount(),
+        'getPartScreenColorEnabled'
+      )
+    ) {
       return false;
     }
+
     return this._userPartScreenColors[partIndex].isOverridden;
   }
 
@@ -343,10 +297,15 @@ export class CubismModelMultiplyAndScreenColor {
     color: CubismTextureColor
   ): void {
     if (
-      !this.isValidPartIndex(partIndex, 'setPartMultiplyColorByTextureColor')
+      !CubismDebug.isValidIndex(
+        partIndex,
+        this._model.getPartCount(),
+        'setPartMultiplyColorByTextureColor'
+      )
     ) {
       return;
     }
+
     this.setPartMultiplyColorByRGBA(
       partIndex,
       color.r,
@@ -372,7 +331,13 @@ export class CubismModelMultiplyAndScreenColor {
     b: number,
     a: number = 1.0
   ): void {
-    if (!this.isValidPartIndex(partIndex, 'setPartMultiplyColorByRGBA')) {
+    if (
+      !CubismDebug.isValidIndex(
+        partIndex,
+        this._model.getPartCount(),
+        'setPartMultiplyColorByRGBA'
+      )
+    ) {
       return;
     }
     this.setPartColor(
@@ -395,9 +360,16 @@ export class CubismModelMultiplyAndScreenColor {
    * @return Multiply color (CubismTextureColor)
    */
   public getPartMultiplyColor(partIndex: number): CubismTextureColor {
-    if (!this.isValidPartIndex(partIndex, 'getPartMultiplyColor')) {
+    if (
+      !CubismDebug.isValidIndex(
+        partIndex,
+        this._model.getPartCount(),
+        'getPartMultiplyColor'
+      )
+    ) {
       return new CubismTextureColor(1.0, 1.0, 1.0, 1.0);
     }
+
     return this._userPartMultiplyColors[partIndex].color;
   }
 
@@ -411,9 +383,16 @@ export class CubismModelMultiplyAndScreenColor {
     partIndex: number,
     color: CubismTextureColor
   ): void {
-    if (!this.isValidPartIndex(partIndex, 'setPartScreenColorByTextureColor')) {
+    if (
+      !CubismDebug.isValidIndex(
+        partIndex,
+        this._model.getPartCount(),
+        'setPartScreenColorByTextureColor'
+      )
+    ) {
       return;
     }
+
     this.setPartScreenColorByRGBA(
       partIndex,
       color.r,
@@ -439,7 +418,13 @@ export class CubismModelMultiplyAndScreenColor {
     b: number,
     a: number = 1.0
   ): void {
-    if (!this.isValidPartIndex(partIndex, 'setPartScreenColorByRGBA')) {
+    if (
+      !CubismDebug.isValidIndex(
+        partIndex,
+        this._model.getPartCount(),
+        'setPartScreenColorByRGBA'
+      )
+    ) {
       return;
     }
     this.setPartColor(
@@ -462,9 +447,16 @@ export class CubismModelMultiplyAndScreenColor {
    * @return Screen color (CubismTextureColor)
    */
   public getPartScreenColor(partIndex: number): CubismTextureColor {
-    if (!this.isValidPartIndex(partIndex, 'getPartScreenColor')) {
+    if (
+      !CubismDebug.isValidIndex(
+        partIndex,
+        this._model.getPartCount(),
+        'getPartScreenColor'
+      )
+    ) {
       return new CubismTextureColor(0.0, 0.0, 0.0, 1.0);
     }
+
     return this._userPartScreenColors[partIndex].color;
   }
 
@@ -479,13 +471,15 @@ export class CubismModelMultiplyAndScreenColor {
     value: boolean
   ): void {
     if (
-      !this.isValidDrawableIndex(
+      !CubismDebug.isValidIndex(
         drawableIndex,
+        this._model.getDrawableCount(),
         'setDrawableMultiplyColorEnabled'
       )
     ) {
       return;
     }
+
     this._userDrawableMultiplyColors[drawableIndex].isOverridden = value;
   }
 
@@ -498,13 +492,15 @@ export class CubismModelMultiplyAndScreenColor {
    */
   public getDrawableMultiplyColorEnabled(drawableIndex: number): boolean {
     if (
-      !this.isValidDrawableIndex(
+      !CubismDebug.isValidIndex(
         drawableIndex,
+        this._model.getDrawableCount(),
         'getDrawableMultiplyColorEnabled'
       )
     ) {
       return false;
     }
+
     return this._userDrawableMultiplyColors[drawableIndex].isOverridden;
   }
 
@@ -519,10 +515,15 @@ export class CubismModelMultiplyAndScreenColor {
     value: boolean
   ): void {
     if (
-      !this.isValidDrawableIndex(drawableIndex, 'setDrawableScreenColorEnabled')
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this._model.getDrawableCount(),
+        'setDrawableScreenColorEnabled'
+      )
     ) {
       return;
     }
+
     this._userDrawableScreenColors[drawableIndex].isOverridden = value;
   }
 
@@ -535,10 +536,15 @@ export class CubismModelMultiplyAndScreenColor {
    */
   public getDrawableScreenColorEnabled(drawableIndex: number): boolean {
     if (
-      !this.isValidDrawableIndex(drawableIndex, 'getDrawableScreenColorEnabled')
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this._model.getDrawableCount(),
+        'getDrawableScreenColorEnabled'
+      )
     ) {
       return false;
     }
+
     return this._userDrawableScreenColors[drawableIndex].isOverridden;
   }
 
@@ -553,13 +559,15 @@ export class CubismModelMultiplyAndScreenColor {
     color: CubismTextureColor
   ): void {
     if (
-      !this.isValidDrawableIndex(
+      !CubismDebug.isValidIndex(
         drawableIndex,
+        this._model.getDrawableCount(),
         'setDrawableMultiplyColorByTextureColor'
       )
     ) {
       return;
     }
+
     this.setDrawableMultiplyColorByRGBA(
       drawableIndex,
       color.r,
@@ -586,13 +594,15 @@ export class CubismModelMultiplyAndScreenColor {
     a: number = 1.0
   ): void {
     if (
-      !this.isValidDrawableIndex(
+      !CubismDebug.isValidIndex(
         drawableIndex,
+        this._model.getDrawableCount(),
         'setDrawableMultiplyColorByRGBA'
       )
     ) {
       return;
     }
+
     this._userDrawableMultiplyColors[drawableIndex].color.r = r;
     this._userDrawableMultiplyColors[drawableIndex].color.g = g;
     this._userDrawableMultiplyColors[drawableIndex].color.b = b;
@@ -607,9 +617,16 @@ export class CubismModelMultiplyAndScreenColor {
    * @return Multiply color (CubismTextureColor)
    */
   public getDrawableMultiplyColor(drawableIndex: number): CubismTextureColor {
-    if (!this.isValidDrawableIndex(drawableIndex, 'getDrawableMultiplyColor')) {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this._model.getDrawableCount(),
+        'getDrawableMultiplyColor'
+      )
+    ) {
       return new CubismTextureColor(1.0, 1.0, 1.0, 1.0);
     }
+
     if (
       this.getMultiplyColorEnabled() ||
       this.getDrawableMultiplyColorEnabled(drawableIndex)
@@ -630,13 +647,15 @@ export class CubismModelMultiplyAndScreenColor {
     color: CubismTextureColor
   ): void {
     if (
-      !this.isValidDrawableIndex(
+      !CubismDebug.isValidIndex(
         drawableIndex,
+        this._model.getDrawableCount(),
         'setDrawableScreenColorByTextureColor'
       )
     ) {
       return;
     }
+
     this.setDrawableScreenColorByRGBA(
       drawableIndex,
       color.r,
@@ -663,10 +682,15 @@ export class CubismModelMultiplyAndScreenColor {
     a: number = 1.0
   ): void {
     if (
-      !this.isValidDrawableIndex(drawableIndex, 'setDrawableScreenColorByRGBA')
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this._model.getDrawableCount(),
+        'setDrawableScreenColorByRGBA'
+      )
     ) {
       return;
     }
+
     this._userDrawableScreenColors[drawableIndex].color.r = r;
     this._userDrawableScreenColors[drawableIndex].color.g = g;
     this._userDrawableScreenColors[drawableIndex].color.b = b;
@@ -681,9 +705,16 @@ export class CubismModelMultiplyAndScreenColor {
    * @return Screen color (CubismTextureColor)
    */
   public getDrawableScreenColor(drawableIndex: number): CubismTextureColor {
-    if (!this.isValidDrawableIndex(drawableIndex, 'getDrawableScreenColor')) {
+    if (
+      !CubismDebug.isValidIndex(
+        drawableIndex,
+        this._model.getDrawableCount(),
+        'getDrawableScreenColor'
+      )
+    ) {
       return new CubismTextureColor(0.0, 0.0, 0.0, 1.0);
     }
+
     if (
       this.getScreenColorEnabled() ||
       this.getDrawableScreenColorEnabled(drawableIndex)
@@ -705,13 +736,15 @@ export class CubismModelMultiplyAndScreenColor {
     value: boolean
   ): void {
     if (
-      !this.isValidOffscreenIndex(
+      !CubismDebug.isValidIndex(
         offscreenIndex,
+        this._model.getOffscreenCount(),
         'setOffscreenMultiplyColorEnabled'
       )
     ) {
       return;
     }
+
     this._userOffscreenMultiplyColors[offscreenIndex].isOverridden = value;
   }
 
@@ -724,13 +757,15 @@ export class CubismModelMultiplyAndScreenColor {
    */
   public getOffscreenMultiplyColorEnabled(offscreenIndex: number): boolean {
     if (
-      !this.isValidOffscreenIndex(
+      !CubismDebug.isValidIndex(
         offscreenIndex,
+        this._model.getOffscreenCount(),
         'getOffscreenMultiplyColorEnabled'
       )
     ) {
       return false;
     }
+
     return this._userOffscreenMultiplyColors[offscreenIndex].isOverridden;
   }
 
@@ -746,13 +781,15 @@ export class CubismModelMultiplyAndScreenColor {
     value: boolean
   ): void {
     if (
-      !this.isValidOffscreenIndex(
+      !CubismDebug.isValidIndex(
         offscreenIndex,
+        this._model.getOffscreenCount(),
         'setOffscreenScreenColorEnabled'
       )
     ) {
       return;
     }
+
     this._userOffscreenScreenColors[offscreenIndex].isOverridden = value;
   }
 
@@ -765,13 +802,15 @@ export class CubismModelMultiplyAndScreenColor {
    */
   public getOffscreenScreenColorEnabled(offscreenIndex: number): boolean {
     if (
-      !this.isValidOffscreenIndex(
+      !CubismDebug.isValidIndex(
         offscreenIndex,
+        this._model.getOffscreenCount(),
         'getOffscreenScreenColorEnabled'
       )
     ) {
       return false;
     }
+
     return this._userOffscreenScreenColors[offscreenIndex].isOverridden;
   }
 
@@ -786,13 +825,15 @@ export class CubismModelMultiplyAndScreenColor {
     color: CubismTextureColor
   ): void {
     if (
-      !this.isValidOffscreenIndex(
+      !CubismDebug.isValidIndex(
         offscreenIndex,
+        this._model.getOffscreenCount(),
         'setOffscreenMultiplyColorByTextureColor'
       )
     ) {
       return;
     }
+
     this.setOffscreenMultiplyColorByRGBA(
       offscreenIndex,
       color.r,
@@ -819,13 +860,15 @@ export class CubismModelMultiplyAndScreenColor {
     a: number = 1.0
   ): void {
     if (
-      !this.isValidOffscreenIndex(
+      !CubismDebug.isValidIndex(
         offscreenIndex,
+        this._model.getOffscreenCount(),
         'setOffscreenMultiplyColorByRGBA'
       )
     ) {
       return;
     }
+
     this._userOffscreenMultiplyColors[offscreenIndex].color.r = r;
     this._userOffscreenMultiplyColors[offscreenIndex].color.g = g;
     this._userOffscreenMultiplyColors[offscreenIndex].color.b = b;
@@ -841,10 +884,15 @@ export class CubismModelMultiplyAndScreenColor {
    */
   public getOffscreenMultiplyColor(offscreenIndex: number): CubismTextureColor {
     if (
-      !this.isValidOffscreenIndex(offscreenIndex, 'getOffscreenMultiplyColor')
+      !CubismDebug.isValidIndex(
+        offscreenIndex,
+        this._model.getOffscreenCount(),
+        'getOffscreenMultiplyColor'
+      )
     ) {
       return new CubismTextureColor(1.0, 1.0, 1.0, 1.0); // Default offscreen multiply color
     }
+
     if (
       this.getMultiplyColorEnabled() ||
       this.getOffscreenMultiplyColorEnabled(offscreenIndex)
@@ -865,13 +913,15 @@ export class CubismModelMultiplyAndScreenColor {
     color: CubismTextureColor
   ): void {
     if (
-      !this.isValidOffscreenIndex(
+      !CubismDebug.isValidIndex(
         offscreenIndex,
+        this._model.getOffscreenCount(),
         'setOffscreenScreenColorByTextureColor'
       )
     ) {
       return;
     }
+
     this.setOffscreenScreenColorByRGBA(
       offscreenIndex,
       color.r,
@@ -898,13 +948,15 @@ export class CubismModelMultiplyAndScreenColor {
     a: number = 1.0
   ): void {
     if (
-      !this.isValidOffscreenIndex(
+      !CubismDebug.isValidIndex(
         offscreenIndex,
+        this._model.getOffscreenCount(),
         'setOffscreenScreenColorByRGBA'
       )
     ) {
       return;
     }
+
     this._userOffscreenScreenColors[offscreenIndex].color.r = r;
     this._userOffscreenScreenColors[offscreenIndex].color.g = g;
     this._userOffscreenScreenColors[offscreenIndex].color.b = b;
@@ -920,10 +972,15 @@ export class CubismModelMultiplyAndScreenColor {
    */
   public getOffscreenScreenColor(offscreenIndex: number): CubismTextureColor {
     if (
-      !this.isValidOffscreenIndex(offscreenIndex, 'getOffscreenScreenColor')
+      !CubismDebug.isValidIndex(
+        offscreenIndex,
+        this._model.getOffscreenCount(),
+        'getOffscreenScreenColor'
+      )
     ) {
       return new CubismTextureColor(0.0, 0.0, 0.0, 1.0); // Default offscreen screen color
     }
+
     if (
       this.getScreenColorEnabled() ||
       this.getOffscreenScreenColorEnabled(offscreenIndex)

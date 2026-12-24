@@ -325,8 +325,7 @@ export class CubismJson {
     }
 
     if (this._error) {
-      let strbuf = '\0';
-      strbuf = 'Json parse error : @line ' + (this._lineCount + 1) + '\n';
+      const strbuf = 'Json parse error : @line ' + (this._lineCount + 1) + '\n';
       this._root = new JsonString(strbuf);
 
       CubismLogInfo('{0}', this._root.getRawString());
@@ -577,7 +576,7 @@ export class CubismJson {
     // Key: Value
     let key = '';
     let i: number = begin;
-    let c = '';
+    let c: string;
     const localRetEndPos2: number[] = Array(1);
     let ok = false;
 
@@ -699,7 +698,7 @@ export class CubismJson {
       return null;
     }
 
-    let ret: JsonArray = new JsonArray();
+    const ret: JsonArray = new JsonArray();
 
     // key : value
     let i: number = begin;
@@ -743,7 +742,6 @@ export class CubismJson {
       }
     }
 
-    ret = void 0;
     this._error = 'illegal end of parseObject';
     return null;
   }
@@ -1036,7 +1034,9 @@ export class JsonArray extends Value {
     for (let i = 0; i < this._array.length; i++) {
       let v: Value = this._array[i];
       if (v && !v.isStatic()) {
+        // eslint-disable-next-line no-useless-assignment
         v = void 0;
+        // eslint-disable-next-line no-useless-assignment
         v = null;
       }
     }

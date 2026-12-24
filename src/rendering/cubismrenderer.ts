@@ -351,6 +351,7 @@ export abstract class CubismClippingContext {
     this._matrixForMask = new CubismMatrix44();
     this._matrixForDraw = new CubismMatrix44();
 
+    this._isUsing = false;
     this._bufferIndex = 0;
     this._layoutChannelIndex = 0;
   }

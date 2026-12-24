@@ -17,6 +17,7 @@ uniform vec4 u_screenColor;
 uniform sampler2D s_texture1; // _ClippingMaskTex
 uniform float u_invertClippingMask;
 uniform vec4 u_channelFlag;
+uniform bool u_isPreMultipliedAlpha;
 
 vec3 ColorBlend(vec3 colorSource, vec3 colorDestination);
 vec4 AlphaBlend(vec3 C, vec3 Cs, float As, vec3 Cd, float Ad);
@@ -43,18 +44,20 @@ void main()
   vec3 colorSource = texColor.rgb;
   float alphaSource = texColor.a;
 
-  if (alphaSource < 0.00001)
+  if (u_isPreMultipliedAlpha && alphaSource < 0.00001)
   {
     colorSource = vec3(0.0, 0.0, 0.0);
   }
-  else {
+  else if (u_isPreMultipliedAlpha) {
     colorSource /= alphaSource;
   }
 
 #ifdef CLIPPING_MASK
     float maskVal = 1.0;
-    vec4 clipMask = (1.0 - texture2D(s_texture1, v_clipPos.xy / v_clipPos.w)) * u_channelFlag;
+    vec2 maskUv = v_clipPos.xy / v_clipPos.w;
+    vec4 clipMask = (1.0 - texture2D(s_texture1, maskUv)) * u_channelFlag;
     maskVal = clipMask.r + clipMask.g + clipMask.b + clipMask.a;
+    maskVal *= step(0.0, maskUv.x) * step(0.0, maskUv.y) * step(maskUv.x, 1.0) * step(maskUv.y, 1.0);
     maskVal = abs(u_invertClippingMask - maskVal);
 
     alphaSource *= maskVal;

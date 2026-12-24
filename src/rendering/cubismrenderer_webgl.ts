@@ -75,15 +75,7 @@ export class CubismClippingManager_WebGL extends CubismClippingManager<CubismCli
         this._clippingContextListForMask[clipIndex];
 
       // このクリップを利用する描画オブジェクト群全体を囲む矩形を計算
-      switch (drawObjectType) {
-        case DrawableObjectType.DrawableObjectType_Drawable:
-        default:
-          this.calcClippedDrawableTotalBounds(model, cc);
-          break;
-        case DrawableObjectType.DrawableObjectType_Offscreen:
-          this.calcClippedOffscreenTotalBounds(model, cc);
-          break;
-      }
+      this.calcClippedTotalBounds(model, cc, drawObjectType);
 
       if (cc._isUsing) {
         usingClipCount++; // 使用中としてカウント
@@ -149,8 +141,6 @@ export class CubismClippingManager_WebGL extends CubismClippingManager<CubismCli
       const allClipedDrawRect: csmRect = clipContext._allClippedDrawRect; // このマスクを使う、すべての描画オブジェクトの論理座標上の囲み矩形
       const layoutBoundsOnTex01: csmRect = clipContext._layoutBounds; // この中にマスクを収める
       const margin = 0.05; // モデル座標上の矩形を、適宜マージンを付けて使う
-      let scaleX = 0;
-      let scaleY = 0;
 
       // clipContextに設定したレンダーテクスチャをインデックスで取得
       let maskBuffer: CubismRenderTarget_WebGL;
@@ -184,8 +174,8 @@ export class CubismClippingManager_WebGL extends CubismClippingManager<CubismCli
 
       // シェーダ用の計算式を求める。回転を考慮しない場合は以下のとおり
       // movePeriod' = movePeriod * scaleX + offX		  [[ movePeriod' = (movePeriod - tmpBoundsOnModel.movePeriod)*scale + layoutBoundsOnTex01.movePeriod ]]
-      scaleX = layoutBoundsOnTex01.width / this._tmpBoundsOnModel.width;
-      scaleY = layoutBoundsOnTex01.height / this._tmpBoundsOnModel.height;
+      const scaleX = layoutBoundsOnTex01.width / this._tmpBoundsOnModel.width;
+      const scaleY = layoutBoundsOnTex01.height / this._tmpBoundsOnModel.height;
 
       //--------- draw時の mask 参照用行列を計算---------
       this.createMatrixForMask(false, layoutBoundsOnTex01, scaleX, scaleY);
@@ -978,37 +968,38 @@ export class CubismRenderer_WebGL extends CubismRenderer {
       DrawableObjectType.DrawableObjectType_Drawable
     );
 
-    const clipContext =
+    let clipContext =
       this._drawableClippingManager != null
         ? this._drawableClippingManager.getClippingContextListForDraw()[
             drawableIndex
           ]
         : null;
 
-    if (clipContext != null && this.isUsingHighPrecisionMask()) {
-      // 描くことになっていた
-      if (clipContext._isUsing) {
-        // 生成したFrameBufferと同じサイズでビューポートを設定
-        this.gl.viewport(
-          0,
-          0,
-          this._drawableClippingManager.getClippingMaskBufferSize(),
-          this._drawableClippingManager.getClippingMaskBufferSize()
-        );
+    if (
+      clipContext != null &&
+      this.isUsingHighPrecisionMask() &&
+      clipContext._isUsing
+    ) {
+      // 生成したFrameBufferと同じサイズでビューポートを設定
+      this.gl.viewport(
+        0,
+        0,
+        this._drawableClippingManager.getClippingMaskBufferSize(),
+        this._drawableClippingManager.getClippingMaskBufferSize()
+      );
 
-        this.preDraw(); // バッファをクリアする
+      this.preDraw(); // バッファをクリアする
 
-        // ---------- マスク描画処理 ----------
-        // マスク用RenderTextureをactiveにセット
-        this.getDrawableMaskBuffer(clipContext._bufferIndex).beginDraw(
-          this._currentFbo
-        );
+      // ---------- マスク描画処理 ----------
+      // マスク用RenderTextureをactiveにセット
+      this.getDrawableMaskBuffer(clipContext._bufferIndex).beginDraw(
+        this._currentFbo
+      );
 
-        // マスクをクリアする
-        // (仮仕様) 1が無効（描かれない）領域、0が有効（描かれる）領域。（シェーダーCd*Csで0に近い値をかけてマスクを作る。1をかけると何も起こらない）
-        this.gl.clearColor(1.0, 1.0, 1.0, 1.0);
-        this.gl.clear(this.gl.COLOR_BUFFER_BIT);
-      }
+      // マスクをクリアする
+      // (仮仕様) 1が無効（描かれない）領域、0が有効（描かれる）領域。（シェーダーCd*Csで0に近い値をかけてマスクを作る。1をかけると何も起こらない）
+      this.gl.clearColor(1.0, 1.0, 1.0, 1.0);
+      this.gl.clear(this.gl.COLOR_BUFFER_BIT);
 
       {
         const clipDrawCount: number = clipContext._clippingIdCount;
@@ -1049,6 +1040,11 @@ export class CubismRenderer_WebGL extends CubismRenderer {
 
         this.preDraw(); // バッファをクリアする
       }
+    }
+
+    // マスクが使用されていない場合はセットしない
+    if (clipContext != null && !clipContext._isUsing) {
+      clipContext = null;
     }
 
     // クリッピングマスクをセットする
@@ -1134,7 +1130,7 @@ export class CubismRenderer_WebGL extends CubismRenderer {
       return;
     }
 
-    let targetParentIndex = NoParentIndex;
+    let targetParentIndex: number;
 
     switch (objectType) {
       case DrawableObjectType.DrawableObjectType_Drawable:
@@ -1260,38 +1256,39 @@ export class CubismRenderer_WebGL extends CubismRenderer {
     const offscreenIndex = offscreen.getOffscreenIndex();
 
     // クリッピングマスク
-    const clipContext =
+    let clipContext =
       this._offscreenClippingManager != null
         ? this._offscreenClippingManager.getClippingContextListForOffscreen()[
             offscreenIndex
           ]
         : null;
 
-    if (clipContext != null && this.isUsingHighPrecisionMask()) {
+    if (
+      clipContext != null &&
+      this.isUsingHighPrecisionMask() &&
+      clipContext._isUsing
+    ) {
       // マスクを書く必要がある
-      if (clipContext._isUsing) {
-        // 書くことになっていた
-        // 生成したRenderTargetと同じサイズでビューポートを設定
-        this.gl.viewport(
-          0,
-          0,
-          this._offscreenClippingManager.getClippingMaskBufferSize(),
-          this._offscreenClippingManager.getClippingMaskBufferSize()
-        );
+      // 生成したRenderTargetと同じサイズでビューポートを設定
+      this.gl.viewport(
+        0,
+        0,
+        this._offscreenClippingManager.getClippingMaskBufferSize(),
+        this._offscreenClippingManager.getClippingMaskBufferSize()
+      );
 
-        this.preDraw(); // バッファをクリアする
+      this.preDraw(); // バッファをクリアする
 
-        // ---------- マスク描画処理 ----------
-        // マスク用RenderTextureをactiveにセット
-        this.getOffscreenMaskBuffer(clipContext._bufferIndex).beginDraw(
-          this._currentFbo
-        );
+      // ---------- マスク描画処理 ----------
+      // マスク用RenderTextureをactiveにセット
+      this.getOffscreenMaskBuffer(clipContext._bufferIndex).beginDraw(
+        this._currentFbo
+      );
 
-        // マスクをクリアする
-        // 1が無効（描かれない）領域、0が有効（描かれる）領域。（シェーダで Cd*Csで0に近い値をかけてマスクを作る。1をかけると何も起こらない）
-        this.gl.clearColor(1.0, 1.0, 1.0, 1.0);
-        this.gl.clear(this.gl.COLOR_BUFFER_BIT);
-      }
+      // マスクをクリアする
+      // 1が無効（描かれない）領域、0が有効（描かれる）領域。（シェーダで Cd*Csで0に近い値をかけてマスクを作る。1をかけると何も起こらない）
+      this.gl.clearColor(1.0, 1.0, 1.0, 1.0);
+      this.gl.clear(this.gl.COLOR_BUFFER_BIT);
 
       {
         const clipDrawCount = clipContext._clippingIdCount;
@@ -1332,6 +1329,11 @@ export class CubismRenderer_WebGL extends CubismRenderer {
 
         this.preDraw(); // バッファをクリアする
       }
+    }
+
+    // マスクが使用されていない場合はセットしない
+    if (clipContext != null && !clipContext._isUsing) {
+      clipContext = null;
     }
 
     // クリッピングマスクをセットする
@@ -1375,7 +1377,9 @@ export class CubismRenderer_WebGL extends CubismRenderer {
     }
 
     // ポリゴンメッシュを描画する
-    {
+    if (
+      CubismShaderManager_WebGL.getInstance().getShader(this.gl)._isShaderLoaded
+    ) {
       // インデックスバッファの作成とバインド
       const indexBuffer = this.gl.createBuffer();
       this.gl.bindBuffer(this.gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
@@ -1424,6 +1428,11 @@ export class CubismRenderer_WebGL extends CubismRenderer {
       return;
     }
 
+    // 作り直し処理でFBOのバインド状態が変更されるため現在のFBOを保存
+    const previousFramebuffer = this.gl.getParameter(
+      this.gl.FRAMEBUFFER_BINDING
+    ) as WebGLFramebuffer;
+
     // オフスクリーンのバッファのサイズが違う場合は作り直し
     for (let i = 0; i < this._modelRenderTargets.length; ++i) {
       if (
@@ -1440,6 +1449,9 @@ export class CubismRenderer_WebGL extends CubismRenderer {
         );
       }
     }
+
+    // 元のFBOを復元
+    this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, previousFramebuffer);
 
     // 別バッファに描画を開始
     this._modelRenderTargets[0].beginDraw();

@@ -27,11 +27,14 @@ export const CSM_ASSERT = (expr: any) => {
   console.assert(expr);
 };
 
-export let CubismLogVerbose: (fmt: string, ...args: any[]) => void;
-export let CubismLogDebug: (fmt: string, ...args: any[]) => void;
-export let CubismLogInfo: (fmt: string, ...args: any[]) => void;
-export let CubismLogWarning: (fmt: string, ...args: any[]) => void;
-export let CubismLogError: (fmt: string, ...args: any[]) => void;
+// 空関数を初期値とし、CSM_LOG_LEVEL の設定により未定義にならないようにする
+/* eslint-disable @typescript-eslint/no-empty-function */
+export let CubismLogVerbose: (fmt: string, ...args: any[]) => void = () => {};
+export let CubismLogDebug: (fmt: string, ...args: any[]) => void = () => {};
+export let CubismLogInfo: (fmt: string, ...args: any[]) => void = () => {};
+export let CubismLogWarning: (fmt: string, ...args: any[]) => void = () => {};
+export let CubismLogError: (fmt: string, ...args: any[]) => void = () => {};
+/* eslint-enable @typescript-eslint/no-empty-function */
 
 if (CSM_LOG_LEVEL <= CSM_LOG_LEVEL_VERBOSE) {
   CubismLogVerbose = (fmt: string, ...args: any[]) => {
@@ -123,6 +126,45 @@ export class CubismDebug {
       return args[k];
     });
     logPrint(buffer);
+  }
+
+  /**
+   * Validates whether the given index is within the valid range [0, count).
+   * Logs an out-of-range error and returns false when the index is invalid.
+   * Non-finite values (NaN, Infinity, -Infinity) are also treated as invalid.
+   *
+   * @param index The index value to validate
+   * @param count The total number of elements (valid range upper bound is count - 1)
+   * @param functionName Name of the calling function for the error log
+   * @return true if the index is valid; otherwise false
+   */
+  public static isValidIndex(
+    index: number,
+    count: number,
+    functionName: string
+  ): boolean {
+    if (!Number.isFinite(index) || index < 0 || index >= count) {
+      CubismDebug.checkIndexOutOfRangeError(functionName, index, count - 1);
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * Outputs an error log when an index is out of range.
+   *
+   * @param functionName Name of the calling function
+   * @param index The invalid index value
+   * @param range The maximum valid index
+   */
+  private static checkIndexOutOfRangeError(
+    functionName: string,
+    index: number,
+    range: number
+  ): void {
+    CubismLogError(
+      `${functionName}() : index is out of range. index = ${index}, valid range = [0, ${range}].`
+    );
   }
 
   /**

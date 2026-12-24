@@ -51,7 +51,6 @@ export class CubismModelUserData {
   public static delete(modelUserData: CubismModelUserData): void {
     if (modelUserData != null) {
       modelUserData.release();
-      modelUserData = null;
     }
   }
 
@@ -71,13 +70,12 @@ export class CubismModelUserData {
    * @param size      バッファのサイズ
    */
   public parseUserData(buffer: ArrayBuffer, size: number): void {
-    let json: CubismModelUserDataJson = new CubismModelUserDataJson(
+    const json: CubismModelUserDataJson = new CubismModelUserDataJson(
       buffer,
       size
     );
     if (!json) {
       json.release();
-      json = void 0;
       return;
     }
 
@@ -102,7 +100,6 @@ export class CubismModelUserData {
     }
 
     json.release();
-    json = void 0;
   }
 
   /**

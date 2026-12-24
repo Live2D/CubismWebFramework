@@ -128,7 +128,7 @@ export class CubismExpressionMotionManager extends CubismMotionQueueManager {
 
     // ------- 処理を行う --------
     // 既にモーションがあれば終了フラグを立てる
-    for (let i = 0; i < this._motions.length; ) {
+    for (let i = 0; i < this._motions.length;) {
       const motionQueueEntry = this._motions[i];
 
       if (motionQueueEntry == null) {

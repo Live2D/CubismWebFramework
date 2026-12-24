@@ -62,7 +62,7 @@ export class CubismMotionQueueManager {
       return InvalidMotionQueueEntryHandleValue;
     }
 
-    let motionQueueEntry: CubismMotionQueueEntry = null;
+    let motionQueueEntry: CubismMotionQueueEntry;
 
     // 既にモーションがあれば終了フラグを立てる
     for (let i = 0; i < this._motions.length; ++i) {
@@ -92,8 +92,8 @@ export class CubismMotionQueueManager {
     // ------- 処理を行う -------
     // 既にモーションがあれば終了フラグを立てる
 
-    for (let i = 0; i < this._motions.length; ) {
-      let motionQueueEntry: CubismMotionQueueEntry = this._motions[i];
+    for (let i = 0; i < this._motions.length;) {
+      const motionQueueEntry: CubismMotionQueueEntry = this._motions[i];
 
       if (motionQueueEntry == null) {
         this._motions.splice(i, 1); // 削除
@@ -104,7 +104,6 @@ export class CubismMotionQueueManager {
 
       if (motion == null) {
         motionQueueEntry.release();
-        motionQueueEntry = null;
         this._motions.splice(i, 1); // 削除
         continue;
       }
@@ -236,8 +235,8 @@ export class CubismMotionQueueManager {
     // ------- 処理を行う --------
     // 既にモーションがあれば終了フラグを立てる
 
-    for (let i = 0; i < this._motions.length; ) {
-      let motionQueueEntry: CubismMotionQueueEntry = this._motions[i];
+    for (let i = 0; i < this._motions.length;) {
+      const motionQueueEntry: CubismMotionQueueEntry = this._motions[i];
 
       if (motionQueueEntry == null) {
         this._motions.splice(i, 1); // 削除
@@ -248,7 +247,6 @@ export class CubismMotionQueueManager {
 
       if (motion == null) {
         motionQueueEntry.release();
-        motionQueueEntry = null;
         this._motions.splice(i, 1); // 削除
         continue;
       }
@@ -273,7 +271,6 @@ export class CubismMotionQueueManager {
       // ------ 終了済みの処理があれば削除する ------
       if (motionQueueEntry.isFinished()) {
         motionQueueEntry.release();
-        motionQueueEntry = null;
         this._motions.splice(i, 1); // 削除
       } else {
         if (motionQueueEntry.isTriggeredFadeOut()) {

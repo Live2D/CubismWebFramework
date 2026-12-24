@@ -33,6 +33,7 @@ export class CubismEyeBlink {
    */
   public static delete(eyeBlink: CubismEyeBlink): void {
     if (eyeBlink != null) {
+      // eslint-disable-next-line no-useless-assignment
       eyeBlink = null;
     }
   }
@@ -85,7 +86,7 @@ export class CubismEyeBlink {
   public updateParameters(model: CubismModel, deltaTimeSeconds: number): void {
     this._userTimeSeconds += deltaTimeSeconds;
     let parameterValue: number;
-    let t = 0.0;
+    let t: number;
     const blinkingState: EyeState = this._blinkingState;
 
     switch (blinkingState) {
